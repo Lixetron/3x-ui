@@ -83,6 +83,7 @@ jobs:
           token: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Merge upstream when it is conflict-free
+        id: merge
         if: steps.gate.outputs.blocked != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -189,6 +190,7 @@ jobs:
               fi
 
               echo "::warning::Merge conflicts with ${UPSTREAM_REPO}@${UPSTREAM_BRANCH}; sync paused until the conflict issue is closed."
+              echo "conflict=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           fi
@@ -213,6 +215,19 @@ jobs:
           fi
           printf '%s\n' "$push_output"
 
+      # A separate step so a sync that had nothing to merge still adopts a
+      # release tag upstream cut while a conflict issue was open. Skipped when
+      # the merge was aborted for conflicts, since the tag would point at a tree
+      # that does not contain that release.
+      - name: Adopt the newest upstream release tag
+        if: steps.gate.outputs.blocked != 'true' && steps.merge.outputs.conflict != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           # Adopt the newest upstream release tag as a tag on the fork's main so
           # the published image is built from fork HEAD (with this repo's
           # Dockerfile/CI fixes) instead of the upstream release tree. Older
@@ -222,8 +237,12 @@ jobs:
             | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
             | sort -V \
             | tail -n 1)
-          if [ -n "$newest" ] && ! git rev-parse -q --verify "refs/tags/${newest}" >/dev/null; then
-            git tag -a "$newest" -m "$newest"
+          if [ -z "$newest" ]; then
+            echo "::notice::Upstream publishes no release tag to adopt."
+          elif git ls-remote --tags --refs origin "refs/tags/${newest}" | grep -q .; then
+            echo "::notice::Release tag ${newest} is already published from this fork."
+          else
+            git tag -a "$newest" -m "$newest" HEAD
             git push origin "refs/tags/${newest}"
             # A GITHUB_TOKEN push does not start workflows, so build explicitly.
             # With SYNC_TOKEN the push starts it too; the shared concurrency
