@@ -114,10 +114,12 @@ jobs:
           if [ "$rc" -ne 0 ]; then
             conflicts=$(git diff --name-only --diff-filter=U)
 
-            # Paths this fork deletes on purpose: upstream's README translations
-            # and the sponsor/ads feature. When upstream edits one of them the
-            # merge reports modify/delete; keep the deletion and finish the
-            # merge. Any other conflict still pauses the sync and opens an issue.
+            # Paths this fork deletes on purpose: upstream's README translations,
+            # the sponsor/ads feature, and the bot-only workflows/prompts/REVIEW.md
+            # that need tokens or MHSanaei-specific config a fork cannot run. When
+            # upstream edits one of them the merge reports modify/delete; keep the
+            # deletion and finish the merge. Any other conflict still pauses the
+            # sync and opens an issue.
             intentionally_deleted() {
               case "$1" in
                 README.fa_IR.md | README.ar_EG.md | README.zh_CN.md | README.es_ES.md | README.tr_TR.md) ;;
@@ -125,6 +127,8 @@ jobs:
                 frontend/src/api/queries/useSponsorsQuery.ts) ;;
                 frontend/src/lib/sponsors.ts | frontend/src/test/sponsors.test.tsx) ;;
                 internal/web/service/panel/sponsor.go | internal/web/service/panel/sponsor_test.go) ;;
+                REVIEW.md | bot_context_test.go) ;;
+                .github/claude/* | .github/workflows/claude-*.yml) ;;
                 *) return 1 ;;
               esac
               return 0
