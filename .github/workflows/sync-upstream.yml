@@ -137,18 +137,28 @@ jobs:
 
             other=0
             while IFS= read -r file; do
-              if [ -n "$file" ] && ! intentionally_deleted "$file"; then
+              if [ -n "$file" ] &&
+                [ "$file" != "internal/config/version" ] &&
+                ! intentionally_deleted "$file"; then
                 other=1
               fi
             done <<< "$conflicts"
 
             if [ "$other" -eq 0 ]; then
               while IFS= read -r file; do
-                if [ -n "$file" ]; then
+                if [ -z "$file" ]; then
+                  continue
+                fi
+                # Upstream owns internal/config/version. A fork prerelease
+                # yields when upstream changes the base version.
+                if [ "$file" = "internal/config/version" ]; then
+                  git checkout --theirs -- "$file"
+                  git add -- "$file"
+                else
                   git rm -q -- "$file"
                 fi
               done <<< "$conflicts"
-              echo "::notice::Kept intentionally deleted upstream files deleted."
+              echo "::notice::Resolved fork version and kept intentionally deleted upstream files deleted."
             else
               files=$(printf '%s\n' "$conflicts" | sed 's/^/- /')
               git merge --abort || true
