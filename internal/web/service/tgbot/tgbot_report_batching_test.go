@@ -197,6 +197,54 @@ func TestClientInfoEscapesNodeValues(t *testing.T) {
 	}
 }
 
+// The report used to list every up interface, so docker/awg/tun bridges showed
+// up next to the public address. It now prints the status public IP only.
+func TestServerUsageInfoShowsPublicIPFromStatus(t *testing.T) {
+	draftLocalizer(t,
+		&i18n.Message{ID: "tgbot.messages.ipv4", Other: "IPv4: {{ .IPv4 }}\r\n"},
+		&i18n.Message{ID: "tgbot.messages.ipv6", Other: "IPv6: {{ .IPv6 }}\r\n"},
+		&i18n.Message{ID: "tgbot.unknown", Other: "Unknown"},
+	)
+	statusCache.mutex.Lock()
+	oldStatus, oldTime := statusCache.data, statusCache.timestamp
+	statusCache.mutex.Unlock()
+	serverStatsCache.mutex.Lock()
+	oldStats, oldStatsTime := serverStatsCache.data, serverStatsCache.timestamp
+	serverStatsCache.mutex.Unlock()
+	t.Cleanup(func() {
+		statusCache.mutex.Lock()
+		statusCache.data, statusCache.timestamp = oldStatus, oldTime
+		statusCache.mutex.Unlock()
+		serverStatsCache.mutex.Lock()
+		serverStatsCache.data, serverStatsCache.timestamp = oldStats, oldStatsTime
+		serverStatsCache.mutex.Unlock()
+	})
+
+	for _, tc := range []struct {
+		name         string
+		ipv4, ipv6   string
+		want4, want6 string
+	}{
+		{"public addresses", "198.51.100.42", "2001:db8::42", "IPv4: 198.51.100.42", "IPv6: 2001:db8::42"},
+		{"unresolved addresses", "", "", "IPv4: Unknown", "IPv6: Unknown"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bot := &Tgbot{}
+			status := &service.Status{Loads: []float64{0, 0, 0}}
+			status.PublicIP.IPv4 = tc.ipv4
+			status.PublicIP.IPv6 = tc.ipv6
+			bot.setCachedStatus(status)
+			bot.setCachedServerStats("")
+			info := bot.prepareServerUsageInfo()
+			for _, want := range []string{tc.want4, tc.want6} {
+				if !strings.Contains(info, want) {
+					t.Fatalf("report did not contain %q: %s", want, info)
+				}
+			}
+		})
+	}
+}
+
 func TestServerUsageInfoShowsUnavailableMetrics(t *testing.T) {
 	bundle := i18n.NewBundle(language.English)
 	_ = bundle.AddMessages(language.English, &i18n.Message{ID: "tgbot.messages.serverUpTime", Other: "Uptime: {{.UpTime}} {{.Unit}}\n"}, &i18n.Message{ID: "tgbot.days", Other: "days"})

@@ -3,7 +3,6 @@ package tgbot
 import (
 	"fmt"
 	"html"
-	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -143,7 +142,7 @@ func (t *Tgbot) prepareServerUsageInfo() string {
 		return cachedStats
 	}
 
-	info, ipv4, ipv6 := "", "", ""
+	info := ""
 
 	// get latest status of server with caching
 	if cachedStatus, found := t.getCachedStatus(); found {
@@ -161,32 +160,15 @@ func (t *Tgbot) prepareServerUsageInfo() string {
 	info += t.I18nBot("tgbot.messages.version", "Version=="+config.GetPanelVersion())
 	info += t.I18nBot("tgbot.messages.xrayVersion", "XrayVersion=="+fmt.Sprint(t.lastStatus.Xray.Version))
 
-	// get ip address
-	netInterfaces, err := net.Interfaces()
-	if err != nil {
-		logger.Error("net.Interfaces failed, err: ", err.Error())
-		info += t.I18nBot("tgbot.messages.ip", "IP=="+t.I18nBot("tgbot.unknown"))
-		info += "\r\n"
-	} else {
-		for i := range netInterfaces {
-			if (netInterfaces[i].Flags & net.FlagUp) != 0 {
-				addrs, _ := netInterfaces[i].Addrs()
-
-				for _, address := range addrs {
-					if ipnet, ok := address.(*net.IPNet); ok && !ipnet.IP.IsLoopback() {
-						if ipnet.IP.To4() != nil {
-							ipv4 += ipnet.IP.String() + " "
-						} else if ipnet.IP.To16() != nil && !ipnet.IP.IsLinkLocalUnicast() {
-							ipv6 += ipnet.IP.String() + " "
-						}
-					}
-				}
-			}
-		}
-
-		info += t.I18nBot("tgbot.messages.ipv4", "IPv4=="+ipv4)
-		info += t.I18nBot("tgbot.messages.ipv6", "IPv6=="+ipv6)
+	ipv4, ipv6 := t.lastStatus.PublicIP.IPv4, t.lastStatus.PublicIP.IPv6
+	if ipv4 == "" {
+		ipv4 = t.I18nBot("tgbot.unknown")
 	}
+	if ipv6 == "" {
+		ipv6 = t.I18nBot("tgbot.unknown")
+	}
+	info += t.I18nBot("tgbot.messages.ipv4", "IPv4=="+ipv4)
+	info += t.I18nBot("tgbot.messages.ipv6", "IPv6=="+ipv6)
 
 	uptime, uptimeUnit := "—", ""
 	if t.lastStatus.MetricAvailable("uptime") {
