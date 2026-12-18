@@ -82,6 +82,7 @@
   "emptyFakeDnsDesc": "Zatiaľ nie sú pridané žiadne servery Fake DNS.",
   "emptyBalancersDesc": "Zatiaľ nie je pridané žiadne vyvažovanie záťaže.",
   "somethingWentWrong": "Niečo sa nepodarilo",
+  "panelNoResponse": "Panel neodpovedal. Skontrolujte pripojenie a skúste to znova.",
   "subscription": {
     "title": "Informácie o pripojení",
     "status": "Stav",
@@ -849,6 +850,10 @@
         "keepAlive": "Udržiavanie spojenia",
         "exportAllPeers": "Exportovať všetky uzly",
         "peerNumber": "Peer {n}",
+        "proxyEndpoint": "Adresa a port proxy",
+        "showCredentials": "Zobraziť prihlasovacie údaje",
+        "hideCredentials": "Skryť prihlasovacie údaje",
+        "remoteDnsHint": "V kompatibilných klientoch použite socks5h://, aby proxy server prekladal názvy domén a uplatňoval pravidlá smerovania podľa domény.",
         "peerNumberConfig": "Konfigurácia peeru {n}"
       },
       "sniffingDestOverride": "Prepísať cieľ",
@@ -1393,6 +1398,18 @@
     "nodes": {
       "configSyncPending": "Čaká sa na synchronizáciu konfigurácie",
       "configSyncPaused": "Synchronizácia konfigurácie je pozastavená",
+      "configState": {
+        "title": "Konfigurácia",
+        "masterSyncClear": "Synchronizácia z hlavného panelu je čistá",
+        "xrayReport": "Hlásenie Xray",
+        "masterSyncClearTip": "Žiadna konfigurácia nečaká na synchronizáciu z hlavného panelu.",
+        "pendingTip": "Konfigurácia čaká na synchronizáciu.",
+        "disabledTip": "Uzol je vypnutý.",
+        "offlineTip": "Uzol je offline.",
+        "subNodeTip": "Poduzol iba na čítanie.",
+        "noStateTip": "Stav Xray nebol nahlásený.",
+        "noSyncStateTip": "Stav synchronizácie nebol nahlásený."
+      },
       "restartXray": "Reštartovať Xray",
       "restartPanel": "Reštartovať panel",
       "restartConfirmTitle": "Reštartovať {name}?",
@@ -1920,6 +1937,9 @@
       "smtpErrorEof": "Server zatvoril spojenie",
       "smtpErrorUnknown": "Chyba SMTP. Podrobnosti nájdete v zázname panelu.",
       "eventMemoryHigh": "Vysoké využitie pamäte (%)",
+      "eventGroupClient": "Klienti",
+      "eventClientTrafficHigh": "Vysoká prevádzka",
+      "eventClientTrafficRule": "viac ako <mb/> MB za <minutes/> min.",
       "validation": {
         "pathLeadingSlash": "Cesta sa musí začínať znakom /"
       },
@@ -2247,11 +2267,8 @@
     },
     "xray": {
       "openvpnImport": {
+        "wireguardProfileDetected": "Vyzerá to ako konfigurácia WireGuard. Vyberte WireGuard ako odchádzajúci protokol.",
         "menu": "OpenVPN",
-        "mode": "Kompatibilita profilu",
-        "generic": "Všeobecný",
-        "express": "Ručná konfigurácia ExpressVPN",
-        "boundary": "ExpressVPN vyberte iba pre dôveryhodný ručný export UDP. Skripty, externé súbory, slabšie overovanie a kompresia sú blokované.",
         "check": "Skontrolovať profil",
         "valid": "Profil overený",
         "invalid": "Overenie profilu zlyhalo",
@@ -2263,11 +2280,12 @@
         "review": "Skontrolujte túto direktívu alebo požadované vložené údaje v exporte poskytovateľa.",
         "ignored": "Ignorovaná pomôcka. Tunel túto možnosť nepoužije.",
         "credentials": "Zadajte samostatné meno používateľa a heslo OpenVPN.",
-        "chooseMode": "Vyberte podporovaný režim kompatibility.",
-        "useExpress": "Pri dôveryhodnom ručnom exporte UDP vyberte Ručnú konfiguráciu ExpressVPN a zopakujte kontrolu.",
         "replace": "Nahradiť profil OpenVPN a jeho prihlasovacie údaje?",
         "rejected": "Odmietnuté",
-        "policyDisabled": "Blokované pravidlami"
+        "policyDisabled": "Blokované pravidlami",
+        "serverName": "Názov certifikátu servera (voliteľné)",
+        "serverNameHint": "Potrebné iba vtedy, keď profil používa priamu IP adresu bez verify-x509-name alebo IP SAN.",
+        "invalidServerName": "Zadajte platný názov certifikátu servera bez medzier a riadiacich znakov."
       },
       "openvpnInput": "Vstup profilu",
       "openvpnPaste": "Vložiť profil",
@@ -2427,6 +2445,8 @@
         "tagRequired": "Zadajte značku",
         "tagPlaceholder": "jedinecna-znacka",
         "localIpPlaceholder": "miestna IP",
+        "linkImported": "Odkaz bol úspešne importovaný",
+        "linkInvalid": "Neplatný odkaz na zdieľanie",
         "dialerProxyPlaceholder": "Vyberte výstup na zreťazenie",
         "dialerProxyHint": "Pripojí tento výstup cez iný výstup určený značkou a vytvorí reťaz proxy. Prázdne pole znamená priame pripojenie.",
         "dialerProxyMissing": "Nie je dostupný žiadny výstup s touto značkou, cez ktorý by sa dalo reťaziť.",
@@ -2939,6 +2959,8 @@
       "eventNodeUp": "Server {{ .Name }} je DOSTUPNÝ",
       "eventLoginFallback": "Neúspešné prihlásenie z {{ .Source }}",
       "memoryThreshold": "Využitie pamäte {{ .Percent }}% prekročilo prah {{ .Threshold }}%",
+      "clientTrafficHigh": "Prevádzka klienta prekročila {{ .Limit }} MB za {{ .Minutes }} min.",
+      "clientTrafficMore": "…a ďalších {{ .Count }}",
       "inboundsCount": "🔌 Inboundy: {{ .Count }}\r\n",
       "clientsCount": "👥 Klienti: {{ .Count }}\r\n",
       "category_server": "🖥 Server",
