@@ -156,6 +156,7 @@ func (a *InboundController) initRouter(g *gin.RouterGroup) {
 	g.GET("/get/:id", a.getInbound)
 	g.GET("/:id/info", a.getInboundInfo)
 	g.GET("/:id/clients", a.getInboundBadgeClients)
+	g.GET("/:id/mixedLinks", a.getMixedProxyLinks)
 	g.POST("/:id/guardedRemark", a.reconcileInboundRemark)
 	g.GET(inboundPeerExportRoute, a.exportInboundPeers)
 	g.GET("/:id/fallbacks", a.getFallbacks)
@@ -356,7 +357,7 @@ func (a *InboundController) addInbound(c *gin.Context) {
 		inbound.NodeID = nil
 	}
 
-	inbound, needRestart, err := svc.AddInbound(inbound)
+	inbound, needRestart, err := svc.AddInboundContext(c.Request.Context(), inbound)
 	if err != nil {
 		writeInboundConfigFailure(c, svc.FromNodeSync, err)
 		return
@@ -454,7 +455,8 @@ func (a *InboundController) updateInbound(c *gin.Context) {
 	if inbound.NodeID != nil && *inbound.NodeID == 0 {
 		inbound.NodeID = nil
 	}
-	inbound, needRestart, err := svc.UpdateInbound(inbound)
+	svc.ArmRestart = a.xrayService.SetToNeedRestart
+	inbound, needRestart, err := svc.UpdateInboundContext(c.Request.Context(), inbound)
 	if err != nil {
 		writeInboundConfigFailure(c, svc.FromNodeSync, err)
 		return
@@ -466,7 +468,7 @@ func (a *InboundController) updateInbound(c *gin.Context) {
 			},
 		}
 	})
-	if needRestart {
+	if needRestart && svc.ArmRestart == nil {
 		a.xrayService.SetToNeedRestart()
 	}
 	user := session.GetLoginUser(c)
