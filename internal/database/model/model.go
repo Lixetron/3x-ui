@@ -97,6 +97,12 @@ type Inbound struct {
 	// Transport only: a scoped push keeps the node's clients it neither lists nor names as removed.
 	RosterScoped   bool     `json:"-" form:"rosterScoped" gorm:"-"`
 	RemovedClients []string `json:"-" form:"removedClients" gorm:"-"`
+	// Transport only: for each removed client the created_at its panel knew, 0 for unknown, and how many
+	// milliseconds before the push it was removed. The node keeps one that was made since.
+	RemovedStamps []int64 `json:"-" form:"removedStamps" gorm:"-"`
+	RemovedAgo    []int64 `json:"-" form:"removedAgo" gorm:"-"`
+	// RemovedAt is by this panel's clock, which the node's need not agree with, so a push sends RemovedAgo.
+	RemovedAt []int64 `json:"-" form:"-" gorm:"-"`
 	// Highest removal row a push carries, which its delivery acknowledges.
 	RosterRemovalMark int64 `json:"-" form:"-" gorm:"-"`
 	// The id its node gave it, kept for the push that deletes the copy once the row and its record are gone.

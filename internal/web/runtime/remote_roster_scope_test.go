@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -49,6 +50,7 @@ func TestUpdateInboundCarriesTheRosterScope(t *testing.T) {
 			ib := &model.Inbound{Tag: "in-443", Protocol: model.VLESS, Port: 443, Settings: `{"clients":[]}`}
 			plain := InboundWireFingerprint(ib, 1)
 			ib.RosterScoped, ib.RemovedClients = true, []string{"a@x", "b@x"}
+			ib.RemovedStamps, ib.RemovedAt = []int64{1750000000123, 0}, []int64{time.Now().Add(-time.Hour).UnixMilli(), 0}
 			if got := InboundWireFingerprint(ib, 1); got != plain {
 				t.Fatal("the roster scope changed the wire fingerprint")
 			}
@@ -71,10 +73,28 @@ func TestUpdateInboundCarriesTheRosterScope(t *testing.T) {
 				}
 				got.RosterScoped = form.Get("rosterScoped") == "true"
 				got.RemovedClients = form["removedClients"]
+				got.RemovedStamps, got.RemovedAgo = integers(t, form["removedStamps"]), integers(t, form["removedAgo"])
 			}
 			if !got.RosterScoped || !reflect.DeepEqual(got.RemovedClients, []string{"a@x", "b@x"}) {
 				t.Fatalf("pushed scope = %v %q", got.RosterScoped, got.RemovedClients)
 			}
+			if !reflect.DeepEqual(got.RemovedStamps, []int64{1750000000123, 0}) || len(got.RemovedAgo) != 2 ||
+				got.RemovedAgo[0] < time.Hour.Milliseconds() || got.RemovedAgo[0] > 2*time.Hour.Milliseconds() || got.RemovedAgo[1] < 1750000000123 {
+				t.Fatalf("removed clients were made at %d and removed %d ms ago", got.RemovedStamps, got.RemovedAgo)
+			}
 		})
 	}
+}
+
+func integers(t *testing.T, values []string) []int64 {
+	t.Helper()
+	out := make([]int64, len(values))
+	for i, value := range values {
+		n, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[i] = n
+	}
+	return out
 }

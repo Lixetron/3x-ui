@@ -2605,7 +2605,7 @@ func (s *InboundService) UpdateInboundContext(ctx context.Context, inbound *mode
 	defer InvalidateSubData()
 	var pushSum [32]byte
 	if s.FromNodeSync {
-		raw, _ := json.Marshal([4]any{strings.TrimSpace(s.MasterGuid), inbound, inbound.RosterScoped, inbound.RemovedClients})
+		raw, _ := json.Marshal([5]any{strings.TrimSpace(s.MasterGuid), inbound, inbound.RosterScoped, inbound.RemovedClients, inbound.RemovedStamps})
 		pushSum = sha256.Sum256(raw)
 	}
 	canonicalizeSettingsUsers(inbound)

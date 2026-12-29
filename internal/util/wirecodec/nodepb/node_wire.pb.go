@@ -1961,8 +1961,11 @@ type InboundConfigPushRequest struct {
 	PreserveClientTraffic *bool    `protobuf:"varint,19,opt,name=preserve_client_traffic,json=preserveClientTraffic,proto3,oneof" json:"preserve_client_traffic,omitempty"`
 	RosterScoped          bool     `protobuf:"varint,20,opt,name=roster_scoped,json=rosterScoped,proto3" json:"roster_scoped,omitempty"`
 	RemovedClients        []string `protobuf:"bytes,21,rep,name=removed_clients,json=removedClients,proto3" json:"removed_clients,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// One per removed_clients: the created_at its panel knew, and the milliseconds since the removal.
+	RemovedStamps []int64 `protobuf:"varint,26,rep,packed,name=removed_stamps,json=removedStamps,proto3" json:"removed_stamps,omitempty"`
+	RemovedAgo    []int64 `protobuf:"varint,27,rep,packed,name=removed_ago,json=removedAgo,proto3" json:"removed_ago,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InboundConfigPushRequest) Reset() {
@@ -2138,6 +2141,20 @@ func (x *InboundConfigPushRequest) GetRosterScoped() bool {
 func (x *InboundConfigPushRequest) GetRemovedClients() []string {
 	if x != nil {
 		return x.RemovedClients
+	}
+	return nil
+}
+
+func (x *InboundConfigPushRequest) GetRemovedStamps() []int64 {
+	if x != nil {
+		return x.RemovedStamps
+	}
+	return nil
+}
+
+func (x *InboundConfigPushRequest) GetRemovedAgo() []int64 {
+	if x != nil {
+		return x.RemovedAgo
 	}
 	return nil
 }
@@ -6322,715 +6339,148 @@ func (x *InboundMovePeerRecoveryStatus) GetEvidence() *InboundMovePeerRecoveryEv
 var File_node_wire_proto protoreflect.FileDescriptor
 
 const file_node_wire_proto_rawDesc = "" +
-	"\n" +
-	"\x0fnode_wire.proto\x12\x13wirecodec.nodepb.v1\"$\n" +
-	"\n" +
-	"StringList\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\tR\x06values\"#\n" +
-	"\tInt64List\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\x03R\x06values\"\xb7\x01\n" +
-	"\rStringListMap\x12I\n" +
-	"\aentries\x18\x01 \x03(\v2/.wirecodec.nodepb.v1.StringListMap.EntriesEntryR\aentries\x1a[\n" +
-	"\fEntriesEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x125\n" +
-	"\x05value\x18\x02 \x01(\v2\x1f.wirecodec.nodepb.v1.StringListR\x05value:\x028\x01\"\x96\x01\n" +
-	"\rLastOnlineMap\x12I\n" +
-	"\aentries\x18\x01 \x03(\v2/.wirecodec.nodepb.v1.LastOnlineMap.EntriesEntryR\aentries\x1a:\n" +
-	"\fEntriesEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\x93\x10\n" +
-	"\bEnvelope\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x10\n" +
-	"\x03msg\x18\x02 \x01(\tR\x03msg\x12\x12\n" +
-	"\x04code\x18\x03 \x01(\tR\x04code\x12W\n" +
-	"\x10traffic_snapshot\x18\n" +
-	" \x01(\v2*.wirecodec.nodepb.v1.NodeTrafficSnapshotV1H\x00R\x0ftrafficSnapshot\x12>\n" +
-	"\binbounds\x18\v \x01(\v2 .wirecodec.nodepb.v1.InboundListH\x00R\binbounds\x12W\n" +
-	"\x0finbound_catalog\x18\f \x01(\v2,.wirecodec.nodepb.v1.RemoteInboundOptionListH\x00R\x0einboundCatalog\x128\n" +
-	"\ainbound\x18\r \x01(\v2\x1c.wirecodec.nodepb.v1.InboundH\x00R\ainbound\x12\x1f\n" +
-	"\n" +
-	"deleted_id\x18\x0e \x01(\x03H\x00R\tdeletedId\x12Q\n" +
-	"\x0eguarded_remark\x18\x0f \x01(\v2(.wirecodec.nodepb.v1.GuardedRemarkResultH\x00R\rguardedRemark\x12Q\n" +
-	"\fclient_apply\x18\x10 \x01(\v2,.wirecodec.nodepb.v1.ClientNodeApplyResponseH\x00R\vclientApply\x12Q\n" +
-	"\x0edelete_binding\x18\x11 \x01(\v2(.wirecodec.nodepb.v1.DeleteBindingResultH\x00R\rdeleteBinding\x12Q\n" +
-	"\x0eretire_replica\x18\x12 \x01(\v2(.wirecodec.nodepb.v1.RetireReplicaResultH\x00R\rretireReplica\x12[\n" +
-	"\x12bulk_reset_traffic\x18\x13 \x01(\v2+.wirecodec.nodepb.v1.BulkResetTrafficResultH\x00R\x10bulkResetTraffic\x12B\n" +
-	"\vstring_list\x18\x14 \x01(\v2\x1f.wirecodec.nodepb.v1.StringListH\x00R\n" +
-	"stringList\x12L\n" +
-	"\x0fstring_list_map\x18\x15 \x01(\v2\".wirecodec.nodepb.v1.StringListMapH\x00R\rstringListMap\x12L\n" +
-	"\x0flast_online_map\x18\x16 \x01(\v2\".wirecodec.nodepb.v1.LastOnlineMapH\x00R\rlastOnlineMap\x12V\n" +
-	"\x12client_ips_by_guid\x18\x17 \x01(\v2'.wirecodec.nodepb.v1.ClientIpsByGuidMapH\x00R\x0fclientIpsByGuid\x12Y\n" +
-	"\x12inbound_client_ips\x18\x18 \x01(\v2).wirecodec.nodepb.v1.InboundClientIpsListH\x00R\x10inboundClientIps\x12I\n" +
-	"\x0eweb_cert_files\x18\x19 \x01(\v2!.wirecodec.nodepb.v1.WebCertFilesH\x00R\fwebCertFiles\x12H\n" +
-	"\vdescendants\x18\x1a \x01(\v2$.wirecodec.nodepb.v1.NodeSummaryListH\x00R\vdescendants\x12E\n" +
-	"\vhost_groups\x18\x1b \x01(\v2\".wirecodec.nodepb.v1.HostGroupListH\x00R\n" +
-	"hostGroups\x12P\n" +
-	"\rserver_status\x18\x1c \x01(\v2).wirecodec.nodepb.v1.ServerStatusResponseH\x00R\fserverStatus\x12H\n" +
-	"\rpanel_restart\x18\x1d \x01(\v2!.wirecodec.nodepb.v1.PanelRestartH\x00R\fpanelRestart\x12K\n" +
-	"\fupdate_panel\x18\x1e \x01(\v2&.wirecodec.nodepb.v1.UpdatePanelResultH\x00R\vupdatePanel\x12\\\n" +
-	"\x12move_peer_identity\x18\x1f \x01(\v2,.wirecodec.nodepb.v1.InboundMovePeerIdentityH\x00R\x10movePeerIdentity\x12V\n" +
-	"\x10move_peer_status\x18  \x01(\v2*.wirecodec.nodepb.v1.InboundMovePeerStatusH\x00R\x0emovePeerStatus\x12b\n" +
-	"\x12move_peer_recovery\x18! \x01(\v22.wirecodec.nodepb.v1.InboundMovePeerRecoveryStatusH\x00R\x10movePeerRecovery\x12X\n" +
-	"\x10config_too_large\x18\" \x01(\v2,.wirecodec.nodepb.v1.ConfigTooLargeRejectionH\x00R\x0econfigTooLargeB\x05\n" +
-	"\x03obj\":\n" +
-	"\x17ConfigTooLargeRejection\x12\x1f\n" +
-	"\vlimit_bytes\x18\x01 \x01(\x03R\n" +
-	"limitBytes\"E\n" +
-	"\x12FallbackParentInfo\x12\x1b\n" +
-	"\tmaster_id\x18\x01 \x01(\x03R\bmasterId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\xcf\x03\n" +
-	"\rClientTraffic\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1d\n" +
-	"\n" +
-	"inbound_id\x18\x02 \x01(\x03R\tinboundId\x12\x16\n" +
-	"\x06enable\x18\x03 \x01(\bR\x06enable\x12\x14\n" +
-	"\x05email\x18\x04 \x01(\tR\x05email\x12\x12\n" +
-	"\x04uuid\x18\x05 \x01(\tR\x04uuid\x12\x15\n" +
-	"\x06sub_id\x18\x06 \x01(\tR\x05subId\x12\x0e\n" +
-	"\x02up\x18\a \x01(\x03R\x02up\x12\x12\n" +
-	"\x04down\x18\b \x01(\x03R\x04down\x12\x1f\n" +
-	"\vexpiry_time\x18\t \x01(\x03R\n" +
-	"expiryTime\x12\x14\n" +
-	"\x05total\x18\n" +
-	" \x01(\x03R\x05total\x12\x14\n" +
-	"\x05reset\x18\v \x01(\x05R\x05reset\x12\x1b\n" +
-	"\treset_day\x18\f \x01(\x05R\bresetDay\x12#\n" +
-	"\rreset_weekday\x18\r \x01(\x05R\fresetWeekday\x12\x1b\n" +
-	"\treset_max\x18\x0e \x01(\x05R\bresetMax\x12\x1f\n" +
-	"\vreset_count\x18\x0f \x01(\x05R\n" +
-	"resetCount\x12\x1f\n" +
-	"\vlast_online\x18\x10 \x01(\x03R\n" +
-	"lastOnline\x12$\n" +
-	"\x0elast_sub_fetch\x18\x11 \x01(\x03R\flastSubFetch\"\xba\b\n" +
-	"\aInbound\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x0e\n" +
-	"\x02up\x18\x02 \x01(\x03R\x02up\x12\x12\n" +
-	"\x04down\x18\x03 \x01(\x03R\x04down\x12\x14\n" +
-	"\x05total\x18\x04 \x01(\x03R\x05total\x12\x16\n" +
-	"\x06remark\x18\x05 \x01(\tR\x06remark\x12$\n" +
-	"\x0esub_sort_index\x18\x06 \x01(\x03R\fsubSortIndex\x12(\n" +
-	"\x10exclude_from_sub\x18\a \x01(\bR\x0eexcludeFromSub\x12\x16\n" +
-	"\x06enable\x18\b \x01(\bR\x06enable\x12\x1f\n" +
-	"\vexpiry_time\x18\t \x01(\x03R\n" +
-	"expiryTime\x12#\n" +
-	"\rtraffic_reset\x18\n" +
-	" \x01(\tR\ftrafficReset\x12*\n" +
-	"\x11traffic_reset_day\x18\v \x01(\x05R\x0ftrafficResetDay\x125\n" +
-	"\x17last_traffic_reset_time\x18\f \x01(\x03R\x14lastTrafficResetTime\x12E\n" +
-	"\fclient_stats\x18\r \x03(\v2\".wirecodec.nodepb.v1.ClientTrafficR\vclientStats\x120\n" +
-	"\x14client_stats_present\x18\x0e \x01(\bR\x12clientStatsPresent\x12;\n" +
-	"\x17preserve_client_traffic\x18\x0f \x01(\bH\x00R\x15preserveClientTraffic\x88\x01\x01\x12\x16\n" +
-	"\x06listen\x18\x10 \x01(\tR\x06listen\x12\x12\n" +
-	"\x04port\x18\x11 \x01(\x05R\x04port\x12\x1a\n" +
-	"\bprotocol\x18\x12 \x01(\tR\bprotocol\x12\x1a\n" +
-	"\bsettings\x18\x13 \x01(\tR\bsettings\x12'\n" +
-	"\x0fstream_settings\x18\x14 \x01(\tR\x0estreamSettings\x12\x10\n" +
-	"\x03tag\x18\x15 \x01(\tR\x03tag\x12\x1a\n" +
-	"\bsniffing\x18\x16 \x01(\tR\bsniffing\x12\x1c\n" +
-	"\anode_id\x18\x17 \x01(\x03H\x01R\x06nodeId\x88\x01\x01\x12.\n" +
-	"\x13share_addr_strategy\x18\x18 \x01(\tR\x11shareAddrStrategy\x12\x1d\n" +
-	"\n" +
-	"share_addr\x18\x19 \x01(\tR\tshareAddr\x12!\n" +
-	"\fdisable_flow\x18\x1a \x01(\bR\vdisableFlow\x12(\n" +
-	"\x10origin_node_guid\x18\x1b \x01(\tR\x0eoriginNodeGuid\x12U\n" +
-	"\x0ffallback_parent\x18\x1c \x01(\v2'.wirecodec.nodepb.v1.FallbackParentInfoH\x02R\x0efallbackParent\x88\x01\x01B\x1a\n" +
-	"\x18_preserve_client_trafficB\n" +
-	"\n" +
-	"\b_node_idB\x12\n" +
-	"\x10_fallback_parent\"A\n" +
-	"\vInboundList\x122\n" +
-	"\x05items\x18\x01 \x03(\v2\x1c.wirecodec.nodepb.v1.InboundR\x05items\"\xc1\x01\n" +
-	"\x13RemoteInboundOption\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
-	"\x03tag\x18\x02 \x01(\tR\x03tag\x12\x16\n" +
-	"\x06remark\x18\x03 \x01(\tR\x06remark\x12\x16\n" +
-	"\x06listen\x18\x04 \x01(\tR\x06listen\x12\x1a\n" +
-	"\bprotocol\x18\x05 \x01(\tR\bprotocol\x12\x12\n" +
-	"\x04port\x18\x06 \x01(\x05R\x04port\x12(\n" +
-	"\x10origin_node_guid\x18\a \x01(\tR\x0eoriginNodeGuid\"Y\n" +
-	"\x17RemoteInboundOptionList\x12>\n" +
-	"\x05items\x18\x01 \x03(\v2(.wirecodec.nodepb.v1.RemoteInboundOptionR\x05items\"M\n" +
-	"\x16NodeSnapshotAttachment\x12\x1d\n" +
-	"\n" +
-	"inbound_id\x18\x01 \x01(\x03R\tinboundId\x12\x14\n" +
-	"\x05email\x18\x02 \x01(\tR\x05email\">\n" +
-	"\x16NodeSnapshotInboundRef\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
-	"\x05token\x18\x02 \x01(\tR\x05token\"\xfe\x02\n" +
-	"\x15NodeSnapshotStructure\x128\n" +
-	"\binbounds\x18\x01 \x03(\v2\x1c.wirecodec.nodepb.v1.InboundR\binbounds\x12)\n" +
-	"\x10inbounds_present\x18\x02 \x01(\bR\x0finboundsPresent\x12M\n" +
-	"\vattachments\x18\x03 \x03(\v2+.wirecodec.nodepb.v1.NodeSnapshotAttachmentR\vattachments\x12/\n" +
-	"\x13attachments_present\x18\x04 \x01(\bR\x12attachmentsPresent\x12N\n" +
-	"\finbound_refs\x18\x05 \x03(\v2+.wirecodec.nodepb.v1.NodeSnapshotInboundRefR\vinboundRefs\x120\n" +
-	"\x14inbound_refs_present\x18\x06 \x01(\bR\x12inboundRefsPresent\"m\n" +
-	"\x12NodeInboundTraffic\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x0e\n" +
-	"\x02up\x18\x02 \x01(\x03R\x02up\x12\x12\n" +
-	"\x04down\x18\x03 \x01(\x03R\x04down\x12#\n" +
-	"\rcounter_epoch\x18\x04 \x01(\x03R\fcounterEpoch\"\xa7\x03\n" +
-	"\x11NodeClientTraffic\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1d\n" +
-	"\n" +
-	"inbound_id\x18\x02 \x01(\x03R\tinboundId\x12\x14\n" +
-	"\x05email\x18\x03 \x01(\tR\x05email\x12\x16\n" +
-	"\x06enable\x18\x04 \x01(\bR\x06enable\x12\x0e\n" +
-	"\x02up\x18\x05 \x01(\x03R\x02up\x12\x12\n" +
-	"\x04down\x18\x06 \x01(\x03R\x04down\x12\x14\n" +
-	"\x05total\x18\a \x01(\x03R\x05total\x12\x1f\n" +
-	"\vexpiry_time\x18\b \x01(\x03R\n" +
-	"expiryTime\x12\x14\n" +
-	"\x05reset\x18\t \x01(\x05R\x05reset\x12\x1b\n" +
-	"\treset_day\x18\n" +
-	" \x01(\x05R\bresetDay\x12#\n" +
-	"\rreset_weekday\x18\v \x01(\x05R\fresetWeekday\x12\x1b\n" +
-	"\treset_max\x18\f \x01(\x05R\bresetMax\x12\x1f\n" +
-	"\vreset_count\x18\r \x01(\x05R\n" +
-	"resetCount\x12\x1f\n" +
-	"\vlast_online\x18\x0e \x01(\x03R\n" +
-	"lastOnline\x12#\n" +
-	"\rcounter_epoch\x18\x0f \x01(\x03R\fcounterEpoch\"\x84\a\n" +
-	"\x15NodeTrafficSnapshotV1\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\x05R\aversion\x12\x1a\n" +
-	"\brevision\x18\x02 \x01(\tR\brevision\x12-\n" +
-	"\x12structure_revision\x18\x03 \x01(\tR\x11structureRevision\x12M\n" +
-	"\tstructure\x18\x04 \x01(\v2*.wirecodec.nodepb.v1.NodeSnapshotStructureH\x00R\tstructure\x88\x01\x01\x12P\n" +
-	"\x0finbound_traffic\x18\x05 \x03(\v2'.wirecodec.nodepb.v1.NodeInboundTrafficR\x0einboundTraffic\x126\n" +
-	"\x17inbound_traffic_present\x18\x06 \x01(\bR\x15inboundTrafficPresent\x12@\n" +
-	"\aclients\x18\a \x03(\v2&.wirecodec.nodepb.v1.NodeClientTrafficR\aclients\x12'\n" +
-	"\x0fclients_present\x18\b \x01(\bR\x0eclientsPresent\x12I\n" +
-	"\ronline_emails\x18\t \x01(\v2\x1f.wirecodec.nodepb.v1.StringListH\x01R\fonlineEmails\x88\x01\x01\x12H\n" +
-	"\vonline_tree\x18\n" +
-	" \x01(\v2\".wirecodec.nodepb.v1.StringListMapH\x02R\n" +
-	"onlineTree\x88\x01\x01\x12W\n" +
-	"\x13active_inbound_tree\x18\v \x01(\v2\".wirecodec.nodepb.v1.StringListMapH\x03R\x11activeInboundTree\x88\x01\x01\x12O\n" +
-	"\x0flast_online_map\x18\f \x01(\v2\".wirecodec.nodepb.v1.LastOnlineMapH\x04R\rlastOnlineMap\x88\x01\x01\x12'\n" +
-	"\x0fconfig_sequence\x18\r \x01(\x03R\x0econfigSequenceB\f\n" +
-	"\n" +
-	"_structureB\x10\n" +
-	"\x0e_online_emailsB\x0e\n" +
-	"\f_online_treeB\x16\n" +
-	"\x14_active_inbound_treeB\x12\n" +
-	"\x10_last_online_map\"\xa8\x06\n" +
-	"\x18InboundConfigPushRequest\x12\x14\n" +
-	"\x05total\x18\x01 \x01(\x03R\x05total\x12\x16\n" +
-	"\x06remark\x18\x02 \x01(\tR\x06remark\x12$\n" +
-	"\x0esub_sort_index\x18\x03 \x01(\x03R\fsubSortIndex\x12(\n" +
-	"\x10exclude_from_sub\x18\x04 \x01(\bR\x0eexcludeFromSub\x12\x16\n" +
-	"\x06enable\x18\x05 \x01(\bR\x06enable\x12\x1f\n" +
-	"\vexpiry_time\x18\x06 \x01(\x03R\n" +
-	"expiryTime\x12\x16\n" +
-	"\x06listen\x18\a \x01(\tR\x06listen\x12\x12\n" +
-	"\x04port\x18\b \x01(\x05R\x04port\x12\x1a\n" +
-	"\bprotocol\x18\t \x01(\tR\bprotocol\x12\x1a\n" +
-	"\bsettings\x18\n" +
-	" \x01(\tR\bsettings\x12'\n" +
-	"\x0fstream_settings\x18\v \x01(\tR\x0estreamSettings\x12\x10\n" +
-	"\x03tag\x18\f \x01(\tR\x03tag\x12\x1a\n" +
-	"\bsniffing\x18\r \x01(\tR\bsniffing\x12.\n" +
-	"\x13share_addr_strategy\x18\x0e \x01(\tR\x11shareAddrStrategy\x12\x1d\n" +
-	"\n" +
-	"share_addr\x18\x0f \x01(\tR\tshareAddr\x12!\n" +
-	"\fdisable_flow\x18\x10 \x01(\bR\vdisableFlow\x12(\n" +
-	"\rtraffic_reset\x18\x11 \x01(\tH\x00R\ftrafficReset\x88\x01\x01\x12/\n" +
-	"\x11traffic_reset_day\x18\x12 \x01(\x05H\x01R\x0ftrafficResetDay\x88\x01\x01\x12;\n" +
-	"\x17preserve_client_traffic\x18\x13 \x01(\bH\x02R\x15preserveClientTraffic\x88\x01\x01\x12#\n" +
-	"\rroster_scoped\x18\x14 \x01(\bR\frosterScoped\x12'\n" +
-	"\x0fremoved_clients\x18\x15 \x03(\tR\x0eremovedClientsB\x10\n" +
-	"\x0e_traffic_resetB\x14\n" +
-	"\x12_traffic_reset_dayB\x1a\n" +
-	"\x18_preserve_client_traffic\";\n" +
-	"\x13SubSortIndexRequest\x12$\n" +
-	"\x0esub_sort_index\x18\x01 \x01(\x03R\fsubSortIndex\"p\n" +
-	"\x14GuardedRemarkRequest\x12\x10\n" +
-	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x16\n" +
-	"\x06remark\x18\x02 \x01(\tR\x06remark\x12.\n" +
-	"\x13delete_fence_emails\x18\x03 \x03(\tR\x11deleteFenceEmails\"G\n" +
-	"\x13GuardedRemarkResult\x120\n" +
-	"\x14delete_fence_blocked\x18\x01 \x01(\bR\x12deleteFenceBlocked\"\xa4\x01\n" +
-	"\x19PushClientTrafficsRequest\x12\x1f\n" +
-	"\vmaster_guid\x18\x01 \x01(\tR\n" +
-	"masterGuid\x12>\n" +
-	"\btraffics\x18\x02 \x03(\v2\".wirecodec.nodepb.v1.ClientTrafficR\btraffics\x12&\n" +
-	"\x0fjudges_by_epoch\x18\x03 \x01(\bR\rjudgesByEpoch\"!\n" +
-	"\rClientReverse\x12\x10\n" +
-	"\x03tag\x18\x01 \x01(\tR\x03tag\"\x84\x02\n" +
-	"\x0fWireguardDevice\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
-	"\x06enable\x18\x03 \x01(\bR\x06enable\x12\x1f\n" +
-	"\vprivate_key\x18\x04 \x01(\tR\n" +
-	"privateKey\x12\x1d\n" +
-	"\n" +
-	"public_key\x18\x05 \x01(\tR\tpublicKey\x12$\n" +
-	"\x0epre_shared_key\x18\x06 \x01(\tR\fpreSharedKey\x12\x1f\n" +
-	"\vallowed_ips\x18\a \x03(\tR\n" +
-	"allowedIps\x12.\n" +
-	"\x13allowed_ips_present\x18\b \x01(\bR\x11allowedIpsPresent\"Q\n" +
-	"\x13WireguardDeviceList\x12:\n" +
-	"\x05items\x18\x01 \x03(\v2$.wirecodec.nodepb.v1.WireguardDeviceR\x05items\"\xc9\x01\n" +
-	"\x16AllowedIPsByInboundMap\x12R\n" +
-	"\aentries\x18\x01 \x03(\v28.wirecodec.nodepb.v1.AllowedIPsByInboundMap.EntriesEntryR\aentries\x1a[\n" +
-	"\fEntriesEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\x03R\x03key\x125\n" +
-	"\x05value\x18\x02 \x01(\v2\x1f.wirecodec.nodepb.v1.StringListR\x05value:\x028\x01\"\x82\x10\n" +
-	"\x06Client\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tH\x00R\x02id\x88\x01\x01\x12\x1f\n" +
-	"\bsecurity\x18\x02 \x01(\tH\x01R\bsecurity\x88\x01\x01\x12\x1f\n" +
-	"\bpassword\x18\x03 \x01(\tH\x02R\bpassword\x88\x01\x01\x12\x17\n" +
-	"\x04flow\x18\x04 \x01(\tH\x03R\x04flow\x88\x01\x01\x12A\n" +
-	"\areverse\x18\x05 \x01(\v2\".wirecodec.nodepb.v1.ClientReverseH\x04R\areverse\x88\x01\x01\x122\n" +
-	"\x15reverse_explicit_null\x18\x06 \x01(\bR\x13reverseExplicitNull\x12\x17\n" +
-	"\x04auth\x18\a \x01(\tH\x05R\x04auth\x88\x01\x01\x12Z\n" +
-	"\x11wireguard_devices\x18\b \x01(\v2(.wirecodec.nodepb.v1.WireguardDeviceListH\x06R\x10wireguardDevices\x88\x01\x01\x12+\n" +
-	"\x0fwg_device_limit\x18\t \x01(\x05H\aR\rwgDeviceLimit\x88\x01\x01\x12$\n" +
-	"\vprivate_key\x18\n" +
-	" \x01(\tH\bR\n" +
-	"privateKey\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"public_key\x18\v \x01(\tH\tR\tpublicKey\x88\x01\x01\x12E\n" +
-	"\vallowed_ips\x18\f \x01(\v2\x1f.wirecodec.nodepb.v1.StringListH\n" +
-	"R\n" +
-	"allowedIps\x88\x01\x01\x12T\n" +
-	"\x14client_host_rule_ids\x18\r \x01(\v2\x1e.wirecodec.nodepb.v1.Int64ListH\vR\x11clientHostRuleIds\x88\x01\x01\x12e\n" +
-	"\x16allowed_ips_by_inbound\x18\x0e \x01(\v2+.wirecodec.nodepb.v1.AllowedIPsByInboundMapH\fR\x13allowedIpsByInbound\x88\x01\x01\x12)\n" +
-	"\x0epre_shared_key\x18\x0f \x01(\tH\rR\fpreSharedKey\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"keep_alive\x18\x10 \x01(\tH\x0eR\tkeepAlive\x88\x01\x01\x12,\n" +
-	"\x0fforwarded_ports\x18\x11 \x01(\tH\x0fR\x0eforwardedPorts\x88\x01\x01\x12\x1b\n" +
-	"\x06secret\x18\x12 \x01(\tH\x10R\x06secret\x88\x01\x01\x12\x1a\n" +
-	"\x06ad_tag\x18\x13 \x01(\tH\x11R\x05adTag\x88\x01\x01\x12\x19\n" +
-	"\x05email\x18\x14 \x01(\tH\x12R\x05email\x88\x01\x01\x12\x1e\n" +
-	"\blimit_ip\x18\x15 \x01(\x05H\x13R\alimitIp\x88\x01\x01\x12\x1e\n" +
-	"\btotal_gb\x18\x16 \x01(\x03H\x14R\atotalGb\x88\x01\x01\x12$\n" +
-	"\vexpiry_time\x18\x17 \x01(\x03H\x15R\n" +
-	"expiryTime\x88\x01\x01\x12\x1b\n" +
-	"\x06enable\x18\x18 \x01(\bH\x16R\x06enable\x88\x01\x01\x12\x18\n" +
-	"\x05tg_id\x18\x19 \x01(\x03H\x17R\x04tgId\x88\x01\x01\x12\x1a\n" +
-	"\x06sub_id\x18\x1a \x01(\tH\x18R\x05subId\x88\x01\x01\x12\x19\n" +
-	"\x05group\x18\x1b \x01(\tH\x19R\x05group\x88\x01\x01\x12\x1d\n" +
-	"\acomment\x18\x1c \x01(\tH\x1aR\acomment\x88\x01\x01\x12\x19\n" +
-	"\x05reset\x18\x1d \x01(\x05H\x1bR\x05reset\x88\x01\x01\x12 \n" +
-	"\treset_day\x18\x1e \x01(\x05H\x1cR\bresetDay\x88\x01\x01\x12(\n" +
-	"\rreset_weekday\x18\x1f \x01(\x05H\x1dR\fresetWeekday\x88\x01\x01\x12 \n" +
-	"\treset_max\x18  \x01(\x05H\x1eR\bresetMax\x88\x01\x01\x12(\n" +
-	"\rtraffic_reset\x18! \x01(\tH\x1fR\ftrafficReset\x88\x01\x01\x12/\n" +
-	"\x11traffic_reset_day\x18\" \x01(\x05H R\x0ftrafficResetDay\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"created_at\x18# \x01(\x03H!R\tcreatedAt\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"updated_at\x18$ \x01(\x03H\"R\tupdatedAt\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"limit_hwid\x18% \x01(\x05H#R\tlimitHwid\x88\x01\x01B\x05\n" +
-	"\x03_idB\v\n" +
-	"\t_securityB\v\n" +
-	"\t_passwordB\a\n" +
-	"\x05_flowB\n" +
-	"\n" +
-	"\b_reverseB\a\n" +
-	"\x05_authB\x14\n" +
-	"\x12_wireguard_devicesB\x12\n" +
-	"\x10_wg_device_limitB\x0e\n" +
-	"\f_private_keyB\r\n" +
-	"\v_public_keyB\x0e\n" +
-	"\f_allowed_ipsB\x17\n" +
-	"\x15_client_host_rule_idsB\x19\n" +
-	"\x17_allowed_ips_by_inboundB\x11\n" +
-	"\x0f_pre_shared_keyB\r\n" +
-	"\v_keep_aliveB\x12\n" +
-	"\x10_forwarded_portsB\t\n" +
-	"\a_secretB\t\n" +
-	"\a_ad_tagB\b\n" +
-	"\x06_emailB\v\n" +
-	"\t_limit_ipB\v\n" +
-	"\t_total_gbB\x0e\n" +
-	"\f_expiry_timeB\t\n" +
-	"\a_enableB\b\n" +
-	"\x06_tg_idB\t\n" +
-	"\a_sub_idB\b\n" +
-	"\x06_groupB\n" +
-	"\n" +
-	"\b_commentB\b\n" +
-	"\x06_resetB\f\n" +
-	"\n" +
-	"_reset_dayB\x10\n" +
-	"\x0e_reset_weekdayB\f\n" +
-	"\n" +
-	"_reset_maxB\x10\n" +
-	"\x0e_traffic_resetB\x14\n" +
-	"\x12_traffic_reset_dayB\r\n" +
-	"\v_created_atB\r\n" +
-	"\v_updated_atB\r\n" +
-	"\v_limit_hwid\"\xa3\x01\n" +
-	"\x15ClientPortableTraffic\x12\x0e\n" +
-	"\x02up\x18\x01 \x01(\x03R\x02up\x12\x12\n" +
-	"\x04down\x18\x02 \x01(\x03R\x04down\x12\x1f\n" +
-	"\vreset_count\x18\x03 \x01(\x05R\n" +
-	"resetCount\x12\x1f\n" +
-	"\vlast_online\x18\x04 \x01(\x03R\n" +
-	"lastOnline\x12$\n" +
-	"\x0elast_sub_fetch\x18\x05 \x01(\x03R\flastSubFetch\"\xf6\x01\n" +
-	"\x13ClientCreateRequest\x128\n" +
-	"\x06client\x18\x01 \x01(\v2\x1b.wirecodec.nodepb.v1.ClientH\x00R\x06client\x88\x01\x01\x12\x1f\n" +
-	"\vinbound_ids\x18\x02 \x03(\x03R\n" +
-	"inboundIds\x12I\n" +
-	"\atraffic\x18\x03 \x01(\v2*.wirecodec.nodepb.v1.ClientPortableTrafficH\x01R\atraffic\x88\x01\x01\x12\"\n" +
-	"\rsub_id_prefix\x18\x04 \x01(\tR\vsubIdPrefixB\t\n" +
-	"\a_clientB\n" +
-	"\n" +
-	"\b_traffic\"Z\n" +
-	"\x13ClientUpdateRequest\x128\n" +
-	"\x06client\x18\x01 \x01(\v2\x1b.wirecodec.nodepb.v1.ClientH\x00R\x06client\x88\x01\x01B\t\n" +
-	"\a_client\"6\n" +
-	"\x13ClientDetachRequest\x12\x1f\n" +
-	"\vinbound_ids\x18\x01 \x03(\x03R\n" +
-	"inboundIds\"a\n" +
-	"\x16ClientNodeApplyOutcome\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\x03R\x06nodeId\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\"\xff\x01\n" +
-	"\x17ClientNodeApplyResponse\x12*\n" +
-	"\x0edelete_outcome\x18\x01 \x01(\tH\x00R\rdeleteOutcome\x88\x01\x01\x122\n" +
-	"\x15delete_pending_reason\x18\x02 \x01(\tR\x13deletePendingReason\x12!\n" +
-	"\fnode_pending\x18\x03 \x01(\bR\vnodePending\x12N\n" +
-	"\fnode_results\x18\x04 \x03(\v2+.wirecodec.nodepb.v1.ClientNodeApplyOutcomeR\vnodeResultsB\x11\n" +
-	"\x0f_delete_outcome\"\xb2\x01\n" +
-	"\x13DeleteBindingResult\x12-\n" +
-	"\x10delete_record_id\x18\x01 \x01(\x03H\x00R\x0edeleteRecordId\x88\x01\x01\x12%\n" +
-	"\x0edelete_version\x18\x02 \x01(\tR\rdeleteVersion\x120\n" +
-	"\x14delete_binding_state\x18\x03 \x01(\tR\x12deleteBindingStateB\x13\n" +
-	"\x11_delete_record_id\"i\n" +
-	"\x14RetireReplicaRequest\x12\x14\n" +
-	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
-	"\bidentity\x18\x02 \x01(\tR\bidentity\x12\x1f\n" +
-	"\vmaster_guid\x18\x03 \x01(\tR\n" +
-	"masterGuid\"\xbc\x01\n" +
-	"\x13RetireReplicaResult\x12!\n" +
-	"\fnode_pending\x18\x01 \x01(\bR\vnodePending\x12%\n" +
-	"\x0eretire_outcome\x18\x02 \x01(\tR\rretireOutcome\x122\n" +
-	"\x15retire_pending_reason\x18\x03 \x01(\tR\x13retirePendingReason\x12'\n" +
-	"\x0fretire_conflict\x18\x04 \x01(\tR\x0eretireConflict\"1\n" +
-	"\x17BulkResetTrafficRequest\x12\x16\n" +
-	"\x06emails\x18\x01 \x03(\tR\x06emails\"4\n" +
-	"\x16BulkResetTrafficResult\x12\x1a\n" +
-	"\baffected\x18\x01 \x01(\x03R\baffected\"W\n" +
-	"\x10InboundClientIps\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12!\n" +
-	"\fclient_email\x18\x02 \x01(\tR\vclientEmail\x12\x10\n" +
-	"\x03ips\x18\x03 \x01(\tR\x03ips\"S\n" +
-	"\x14InboundClientIpsList\x12;\n" +
-	"\x05items\x18\x01 \x03(\v2%.wirecodec.nodepb.v1.InboundClientIpsR\x05items\"=\n" +
-	"\rClientIpEntry\x12\x0e\n" +
-	"\x02ip\x18\x01 \x01(\tR\x02ip\x12\x1c\n" +
-	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\"Q\n" +
-	"\x11ClientIpEntryList\x12<\n" +
-	"\aentries\x18\x01 \x03(\v2\".wirecodec.nodepb.v1.ClientIpEntryR\aentries\"\xc7\x01\n" +
-	"\x11EmailClientIpsMap\x12N\n" +
-	"\bby_email\x18\x01 \x03(\v23.wirecodec.nodepb.v1.EmailClientIpsMap.ByEmailEntryR\abyEmail\x1ab\n" +
-	"\fByEmailEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12<\n" +
-	"\x05value\x18\x02 \x01(\v2&.wirecodec.nodepb.v1.ClientIpEntryListR\x05value:\x028\x01\"\xc5\x01\n" +
-	"\x12ClientIpsByGuidMap\x12L\n" +
-	"\aby_guid\x18\x01 \x03(\v23.wirecodec.nodepb.v1.ClientIpsByGuidMap.ByGuidEntryR\x06byGuid\x1aa\n" +
-	"\vByGuidEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12<\n" +
-	"\x05value\x18\x02 \x01(\v2&.wirecodec.nodepb.v1.EmailClientIpsMapR\x05value:\x028\x01\"I\n" +
-	"\x1bDropDepletedSessionsRequest\x12\x12\n" +
-	"\x04guid\x18\x01 \x01(\tR\x04guid\x12\x16\n" +
-	"\x06emails\x18\x02 \x03(\tR\x06emails\"0\n" +
-	"\x16DepletionEmailsRequest\x12\x16\n" +
-	"\x06emails\x18\x01 \x03(\tR\x06emails\"3\n" +
-	"\x12UpdatePanelRequest\x12\x15\n" +
-	"\x03dev\x18\x01 \x01(\bH\x00R\x03dev\x88\x01\x01B\x06\n" +
-	"\x04_dev\"*\n" +
-	"\x11UpdatePanelResult\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"l\n" +
-	"\fPanelRestart\x12\x12\n" +
-	"\x04port\x18\x01 \x01(\x05R\x04port\x12\x10\n" +
-	"\x03tls\x18\x02 \x01(\bR\x03tls\x12\x1b\n" +
-	"\tnext_port\x18\x03 \x01(\x05R\bnextPort\x12\x19\n" +
-	"\bnext_tls\x18\x04 \x01(\bR\anextTls\"T\n" +
-	"\fWebCertFiles\x12\"\n" +
-	"\rweb_cert_file\x18\x01 \x01(\tR\vwebCertFile\x12 \n" +
-	"\fweb_key_file\x18\x02 \x01(\tR\n" +
-	"webKeyFile\"\xe9\x06\n" +
-	"\rNodeTelemetry\x12\x1d\n" +
-	"\n" +
-	"sampled_at\x18\x01 \x01(\x03R\tsampledAt\x12/\n" +
-	"\x11sample_age_millis\x18\x02 \x01(\x03H\x00R\x0fsampleAgeMillis\x88\x01\x01\x12%\n" +
-	"\x0eresource_scope\x18\x03 \x01(\tR\rresourceScope\x12\x1c\n" +
-	"\acpu_pct\x18\x04 \x01(\x01H\x01R\x06cpuPct\x88\x01\x01\x12*\n" +
-	"\x0ephysical_cores\x18\x05 \x01(\x05H\x02R\rphysicalCores\x88\x01\x01\x12(\n" +
-	"\rlogical_cores\x18\x06 \x01(\x05H\x03R\flogicalCores\x88\x01\x01\x12)\n" +
-	"\x0emem_used_bytes\x18\a \x01(\x04H\x04R\fmemUsedBytes\x88\x01\x01\x12+\n" +
-	"\x0fmem_total_bytes\x18\b \x01(\x04H\x05R\rmemTotalBytes\x88\x01\x01\x123\n" +
-	"\x13mem_available_bytes\x18\t \x01(\x04H\x06R\x11memAvailableBytes\x88\x01\x01\x12 \n" +
-	"\ttcp_count\x18\n" +
-	" \x01(\x05H\aR\btcpCount\x88\x01\x01\x12 \n" +
-	"\tudp_count\x18\v \x01(\x05H\bR\budpCount\x88\x01\x01\x12\x19\n" +
-	"\x05load1\x18\f \x01(\x01H\tR\x05load1\x88\x01\x01\x12\x19\n" +
-	"\x05load5\x18\r \x01(\x01H\n" +
-	"R\x05load5\x88\x01\x01\x12\x1b\n" +
-	"\x06load15\x18\x0e \x01(\x01H\vR\x06load15\x88\x01\x01\x12$\n" +
-	"\vuptime_secs\x18\x0f \x01(\x04H\fR\n" +
-	"uptimeSecs\x88\x01\x01\x12\x1a\n" +
-	"\x06net_up\x18\x10 \x01(\x04H\rR\x05netUp\x88\x01\x01\x12\x1e\n" +
-	"\bnet_down\x18\x11 \x01(\x04H\x0eR\anetDown\x88\x01\x01B\x14\n" +
-	"\x12_sample_age_millisB\n" +
-	"\n" +
-	"\b_cpu_pctB\x11\n" +
-	"\x0f_physical_coresB\x10\n" +
-	"\x0e_logical_coresB\x11\n" +
-	"\x0f_mem_used_bytesB\x12\n" +
-	"\x10_mem_total_bytesB\x16\n" +
-	"\x14_mem_available_bytesB\f\n" +
-	"\n" +
-	"_tcp_countB\f\n" +
-	"\n" +
-	"_udp_countB\b\n" +
-	"\x06_load1B\b\n" +
-	"\x06_load5B\t\n" +
-	"\a_load15B\x0e\n" +
-	"\f_uptime_secsB\t\n" +
-	"\a_net_upB\v\n" +
-	"\t_net_down\"\xef\x04\n" +
-	"\vNodeSummary\x12\x12\n" +
-	"\x04guid\x18\x01 \x01(\tR\x04guid\x12\x1f\n" +
-	"\vparent_guid\x18\x02 \x01(\tR\n" +
-	"parentGuid\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\x12\x18\n" +
-	"\aaddress\x18\x04 \x01(\tR\aaddress\x12\x16\n" +
-	"\x06scheme\x18\x05 \x01(\tR\x06scheme\x12\x12\n" +
-	"\x04port\x18\x06 \x01(\x05R\x04port\x12\x16\n" +
-	"\x06status\x18\a \x01(\tR\x06status\x12%\n" +
-	"\x0elast_heartbeat\x18\b \x01(\x03R\rlastHeartbeat\x12\x1d\n" +
-	"\n" +
-	"latency_ms\x18\t \x01(\x05R\tlatencyMs\x12#\n" +
-	"\rpanel_version\x18\n" +
-	" \x01(\tR\fpanelVersion\x12!\n" +
-	"\fxray_version\x18\v \x01(\tR\vxrayVersion\x12\x1d\n" +
-	"\n" +
-	"xray_state\x18\f \x01(\tR\txrayState\x12\x1d\n" +
-	"\n" +
-	"xray_error\x18\r \x01(\tR\txrayError\x12\x1d\n" +
-	"\aenabled\x18\x0e \x01(\bH\x00R\aenabled\x88\x01\x01\x12\x1b\n" +
-	"\tbase_path\x18\x0f \x01(\tR\bbasePath\x12E\n" +
-	"\ttelemetry\x18\x10 \x01(\v2\".wirecodec.nodepb.v1.NodeTelemetryH\x01R\ttelemetry\x88\x01\x01\x124\n" +
-	"\x05below\x18\x11 \x03(\v2\x1e.wirecodec.nodepb.v1.ServerRefR\x05below\x12\x1a\n" +
-	"\binstance\x18\x12 \x01(\tR\binstanceB\n" +
-	"\n" +
-	"\b_enabledB\f\n" +
-	"\n" +
-	"_telemetry\";\n" +
-	"\tServerRef\x12\x12\n" +
-	"\x04guid\x18\x01 \x01(\tR\x04guid\x12\x1a\n" +
-	"\binstance\x18\x02 \x01(\tR\binstance\"I\n" +
-	"\x0fNodeSummaryList\x126\n" +
-	"\x05items\x18\x01 \x03(\v2 .wirecodec.nodepb.v1.NodeSummaryR\x05items\"u\n" +
-	"\x17NetworkTrafficSelection\x12\x12\n" +
-	"\x04mode\x18\x01 \x01(\tR\x04mode\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
-	"\tavailable\x18\x03 \x01(\bR\tavailable\x12\x14\n" +
-	"\x05error\x18\x04 \x01(\tR\x05error\"\xc1\x01\n" +
-	"\x0eNodeOnlineHost\x12\x15\n" +
-	"\x06age_ms\x18\x01 \x01(\x03R\x05ageMs\x12\x16\n" +
-	"\x06emails\x18\x02 \x03(\tR\x06emails\x12%\n" +
-	"\x0eemails_present\x18\x03 \x01(\bR\remailsPresent\x12\x16\n" +
-	"\x06active\x18\x04 \x03(\tR\x06active\x12%\n" +
-	"\x0eactive_present\x18\x05 \x01(\bR\ractivePresent\x12\x1a\n" +
-	"\bcoverage\x18\x06 \x01(\bR\bcoverage\"\xde\x01\n" +
-	"\x10NodeOnlineReport\x12F\n" +
-	"\x05hosts\x18\x01 \x03(\v20.wirecodec.nodepb.v1.NodeOnlineReport.HostsEntryR\x05hosts\x12#\n" +
-	"\rhosts_present\x18\x02 \x01(\bR\fhostsPresent\x1a]\n" +
-	"\n" +
-	"HostsEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x129\n" +
-	"\x05value\x18\x02 \x01(\v2#.wirecodec.nodepb.v1.NodeOnlineHostR\x05value:\x028\x01\"\xa3\r\n" +
-	"\fServerStatus\x12^\n" +
-	"\x11network_interface\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.NetworkTrafficSelectionH\x00R\x10networkInterface\x88\x01\x01\x12%\n" +
-	"\x0eresource_scope\x18\x02 \x01(\tR\rresourceScope\x12/\n" +
-	"\x13unavailable_metrics\x18\x03 \x03(\tR\x12unavailableMetrics\x12/\n" +
-	"\x11sample_age_millis\x18\x04 \x01(\x03H\x01R\x0fsampleAgeMillis\x88\x01\x01\x12\x10\n" +
-	"\x03cpu\x18\x05 \x01(\x01R\x03cpu\x12\x1b\n" +
-	"\tcpu_cores\x18\x06 \x01(\x05R\bcpuCores\x12\x1f\n" +
-	"\vlogical_pro\x18\a \x01(\x05R\n" +
-	"logicalPro\x12\"\n" +
-	"\rcpu_speed_mhz\x18\b \x01(\x01R\vcpuSpeedMhz\x12\x1f\n" +
-	"\vmem_current\x18\t \x01(\x04R\n" +
-	"memCurrent\x12\x1b\n" +
-	"\tmem_total\x18\n" +
-	" \x01(\x04R\bmemTotal\x12(\n" +
-	"\rmem_available\x18\v \x01(\x04H\x02R\fmemAvailable\x88\x01\x01\x12!\n" +
-	"\fswap_current\x18\f \x01(\x04R\vswapCurrent\x12\x1d\n" +
-	"\n" +
-	"swap_total\x18\r \x01(\x04R\tswapTotal\x12!\n" +
-	"\fdisk_current\x18\x0e \x01(\x04R\vdiskCurrent\x12\x1d\n" +
-	"\n" +
-	"disk_total\x18\x0f \x01(\x04R\tdiskTotal\x12 \n" +
-	"\fdisk_io_read\x18\x10 \x01(\x04R\n" +
-	"diskIoRead\x12\"\n" +
-	"\rdisk_io_write\x18\x11 \x01(\x04R\vdiskIoWrite\x12*\n" +
-	"\x11disk_traffic_read\x18\x12 \x01(\x04R\x0fdiskTrafficRead\x12,\n" +
-	"\x12disk_traffic_write\x18\x13 \x01(\x04R\x10diskTrafficWrite\x12\x1d\n" +
-	"\n" +
-	"xray_state\x18\x14 \x01(\tR\txrayState\x12$\n" +
-	"\x0exray_error_msg\x18\x15 \x01(\tR\fxrayErrorMsg\x12!\n" +
-	"\fxray_version\x18\x16 \x01(\tR\vxrayVersion\x121\n" +
-	"\x14amneziawg_configured\x18\x17 \x01(\bR\x13amneziawgConfigured\x12+\n" +
-	"\x11amneziawg_running\x18\x18 \x01(\bR\x10amneziawgRunning\x12#\n" +
-	"\rpanel_version\x18\x19 \x01(\tR\fpanelVersion\x12\x1d\n" +
-	"\n" +
-	"panel_guid\x18\x1a \x01(\tR\tpanelGuid\x12\x16\n" +
-	"\x06uptime\x18\x1b \x01(\x04R\x06uptime\x12\x14\n" +
-	"\x05loads\x18\x1c \x03(\x01R\x05loads\x12\x1b\n" +
-	"\ttcp_count\x18\x1d \x01(\x05R\btcpCount\x12\x1b\n" +
-	"\tudp_count\x18\x1e \x01(\x05R\budpCount\x12\x1a\n" +
-	"\tnet_io_up\x18\x1f \x01(\x04R\anetIoUp\x12\x1e\n" +
-	"\vnet_io_down\x18  \x01(\x04R\tnetIoDown\x12!\n" +
-	"\rnet_io_pkt_up\x18! \x01(\x04R\n" +
-	"netIoPktUp\x12%\n" +
-	"\x0fnet_io_pkt_down\x18\" \x01(\x04R\fnetIoPktDown\x12(\n" +
-	"\x10net_traffic_sent\x18# \x01(\x04R\x0enetTrafficSent\x12(\n" +
-	"\x10net_traffic_recv\x18$ \x01(\x04R\x0enetTrafficRecv\x12/\n" +
-	"\x14net_traffic_pkt_sent\x18% \x01(\x04R\x11netTrafficPktSent\x12/\n" +
-	"\x14net_traffic_pkt_recv\x18& \x01(\x04R\x11netTrafficPktRecv\x12 \n" +
-	"\fpublic_ip_v4\x18' \x01(\tR\n" +
-	"publicIpV4\x12 \n" +
-	"\fpublic_ip_v6\x18( \x01(\tR\n" +
-	"publicIpV6\x12*\n" +
-	"\x11app_stats_threads\x18) \x01(\rR\x0fappStatsThreads\x12\"\n" +
-	"\rapp_stats_mem\x18* \x01(\x04R\vappStatsMem\x12(\n" +
-	"\x10app_stats_uptime\x18+ \x01(\x04R\x0eappStatsUptimeB\x14\n" +
-	"\x12_network_interfaceB\x14\n" +
-	"\x12_sample_age_millisB\x10\n" +
-	"\x0e_mem_available\"\xbe\x01\n" +
-	"\x14ServerStatusResponse\x12>\n" +
-	"\x06status\x18\x01 \x01(\v2!.wirecodec.nodepb.v1.ServerStatusH\x00R\x06status\x88\x01\x01\x12K\n" +
-	"\vnode_online\x18\x02 \x01(\v2%.wirecodec.nodepb.v1.NodeOnlineReportH\x01R\n" +
-	"nodeOnline\x88\x01\x01B\t\n" +
-	"\a_statusB\x0e\n" +
-	"\f_node_online\"\xb7\t\n" +
-	"\tHostGroup\x12\x19\n" +
-	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x1f\n" +
-	"\vinbound_ids\x18\x02 \x03(\x03R\n" +
-	"inboundIds\x12\x14\n" +
-	"\x05hosts\x18\x03 \x03(\tR\x05hosts\x12\x1d\n" +
-	"\n" +
-	"sort_order\x18\x04 \x01(\x05R\tsortOrder\x12\x16\n" +
-	"\x06remark\x18\x05 \x01(\tR\x06remark\x12-\n" +
-	"\x12server_description\x18\x06 \x01(\tR\x11serverDescription\x12\x1f\n" +
-	"\vis_disabled\x18\a \x01(\bR\n" +
-	"isDisabled\x12\x1b\n" +
-	"\tis_hidden\x18\b \x01(\bR\bisHidden\x12\x12\n" +
-	"\x04tags\x18\t \x03(\tR\x04tags\x12\x12\n" +
-	"\x04port\x18\n" +
-	" \x01(\x05R\x04port\x12\x1a\n" +
-	"\bsecurity\x18\v \x01(\tR\bsecurity\x12\x10\n" +
-	"\x03sni\x18\f \x01(\tR\x03sni\x12\x12\n" +
-	"\x04snis\x18\r \x03(\tR\x04snis\x12*\n" +
-	"\x11sni_shared_random\x18\x0e \x01(\bR\x0fsniSharedRandom\x12\x1f\n" +
-	"\vhost_header\x18\x0f \x01(\tR\n" +
-	"hostHeader\x12\x12\n" +
-	"\x04path\x18\x10 \x01(\tR\x04path\x12\x12\n" +
-	"\x04alpn\x18\x11 \x03(\tR\x04alpn\x12 \n" +
-	"\vfingerprint\x18\x12 \x01(\tR\vfingerprint\x12#\n" +
-	"\rcipher_suites\x18\x13 \x01(\tR\fcipherSuites\x129\n" +
-	"\x19override_sni_from_address\x18\x14 \x01(\bR\x16overrideSniFromAddress\x12$\n" +
-	"\x0ekeep_sni_blank\x18\x15 \x01(\bR\fkeepSniBlank\x125\n" +
-	"\x17pinned_peer_cert_sha256\x18\x16 \x03(\tR\x14pinnedPeerCertSha256\x126\n" +
-	"\x18verify_peer_cert_by_name\x18\x17 \x01(\tR\x14verifyPeerCertByName\x12%\n" +
-	"\x0eallow_insecure\x18\x18 \x01(\bR\rallowInsecure\x12&\n" +
-	"\x0fech_config_list\x18\x19 \x01(\tR\rechConfigList\x12\x1d\n" +
-	"\n" +
-	"mux_params\x18\x1a \x01(\tR\tmuxParams\x12%\n" +
-	"\x0esockopt_params\x18\x1b \x01(\tR\rsockoptParams\x12\x1d\n" +
-	"\n" +
-	"final_mask\x18\x1c \x01(\tR\tfinalMask\x12\x1f\n" +
-	"\vvless_route\x18\x1d \x01(\tR\n" +
-	"vlessRoute\x123\n" +
-	"\x16exclude_from_sub_types\x18\x1e \x03(\tR\x13excludeFromSubTypes\x12\x1d\n" +
-	"\n" +
-	"node_guids\x18\x1f \x03(\tR\tnodeGuids\x12*\n" +
-	"\x11mihomo_ip_version\x18  \x01(\tR\x0fmihomoIpVersion\x12#\n" +
-	"\rmihomo_x25519\x18! \x01(\bR\fmihomoX25519\x12!\n" +
-	"\fshuffle_host\x18\" \x01(\bR\vshuffleHost\x12!\n" +
-	"\frandom_count\x18# \x01(\x05R\vrandomCount\"E\n" +
-	"\rHostGroupList\x124\n" +
-	"\x05items\x18\x01 \x03(\v2\x1e.wirecodec.nodepb.v1.HostGroupR\x05items\"i\n" +
-	"\x17InboundMovePeerIdentity\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\x05R\aversion\x12\x12\n" +
-	"\x04guid\x18\x02 \x01(\tR\x04guid\x12 \n" +
-	"\vincarnation\x18\x03 \x01(\tR\vincarnation\"\xde\x02\n" +
-	"\x16InboundMoveRebindProof\x121\n" +
-	"\x14previous_coordinator\x18\x01 \x01(\tR\x13previousCoordinator\x121\n" +
-	"\x14previous_participant\x18\x02 \x01(\tR\x13previousParticipant\x12\x1a\n" +
-	"\breserved\x18\x03 \x01(\bR\breserved\x12\x1a\n" +
-	"\brequired\x18\x04 \x03(\tR\brequired\x12\x18\n" +
-	"\apending\x18\x05 \x01(\tR\apending\x12\x1a\n" +
-	"\baborting\x18\x06 \x01(\bR\baborting\x12#\n" +
-	"\rsource_digest\x18\a \x01(\tR\fsourceDigest\x12-\n" +
-	"\x12destination_digest\x18\b \x01(\tR\x11destinationDigest\x12\x1c\n" +
-	"\tunstarted\x18\t \x01(\bR\tunstarted\"\xc5\x05\n" +
-	"\x16InboundMovePeerRequest\x12@\n" +
-	"\x04peer\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.InboundMovePeerIdentityR\x04peer\x12)\n" +
-	"\x10coordinator_guid\x18\x02 \x01(\tR\x0fcoordinatorGuid\x127\n" +
-	"\x17coordinator_incarnation\x18\x03 \x01(\tR\x16coordinatorIncarnation\x12!\n" +
-	"\foperation_id\x18\x04 \x01(\tR\voperationId\x12\x14\n" +
-	"\x05epoch\x18\x05 \x01(\x03R\x05epoch\x12\x1d\n" +
-	"\n" +
-	"inbound_id\x18\x06 \x01(\x03R\tinboundId\x12\x12\n" +
-	"\x04role\x18\a \x01(\tR\x04role\x12\x1a\n" +
-	"\bresource\x18\b \x01(\tR\bresource\x12'\n" +
-	"\x0fsnapshot_digest\x18\t \x01(\tR\x0esnapshotDigest\x12#\n" +
-	"\rkeep_disabled\x18\n" +
-	" \x01(\bR\fkeepDisabled\x12\x12\n" +
-	"\x04step\x18\v \x01(\tR\x04step\x12%\n" +
-	"\x0erequest_digest\x18\f \x01(\tR\rrequestDigest\x12\x14\n" +
-	"\x05stage\x18\r \x01(\fR\x05stage\x12*\n" +
-	"\x11expected_local_id\x18\x0e \x01(\x03R\x0fexpectedLocalId\x12'\n" +
-	"\x0frecover_runtime\x18\x0f \x01(\bR\x0erecoverRuntime\x124\n" +
-	"\x16allow_unreserved_abort\x18\x10 \x01(\bR\x14allowUnreservedAbort\x12H\n" +
-	"\x06rebind\x18\x11 \x01(\v2+.wirecodec.nodepb.v1.InboundMoveRebindProofH\x00R\x06rebind\x88\x01\x01B\t\n" +
-	"\a_rebind\"\xd5\x03\n" +
-	"\x15InboundMovePeerStatus\x12@\n" +
-	"\x04peer\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.InboundMovePeerIdentityR\x04peer\x12!\n" +
-	"\foperation_id\x18\x02 \x01(\tR\voperationId\x12\x14\n" +
-	"\x05epoch\x18\x03 \x01(\x03R\x05epoch\x12\x1d\n" +
-	"\n" +
-	"inbound_id\x18\x04 \x01(\x03R\tinboundId\x12\x12\n" +
-	"\x04role\x18\x05 \x01(\tR\x04role\x12\x1a\n" +
-	"\bresource\x18\x06 \x01(\tR\bresource\x12'\n" +
-	"\x0fsnapshot_digest\x18\a \x01(\tR\x0esnapshotDigest\x12#\n" +
-	"\rkeep_disabled\x18\b \x01(\bR\fkeepDisabled\x12\x12\n" +
-	"\x04step\x18\t \x01(\tR\x04step\x12%\n" +
-	"\x0erequest_digest\x18\n" +
-	" \x01(\tR\rrequestDigest\x12'\n" +
-	"\x0fevidence_digest\x18\v \x01(\tR\x0eevidenceDigest\x12\x16\n" +
-	"\x06active\x18\f \x01(\bR\x06active\x12(\n" +
-	"\x10local_inbound_id\x18\r \x01(\x03R\x0elocalInboundId\"\xac\x01\n" +
-	"\x1eInboundMovePeerRecoveryRequest\x12@\n" +
-	"\x04peer\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.InboundMovePeerIdentityR\x04peer\x12)\n" +
-	"\x10coordinator_guid\x18\x02 \x01(\tR\x0fcoordinatorGuid\x12\x1d\n" +
-	"\n" +
-	"inbound_id\x18\x03 \x01(\x03R\tinboundId\"\xed\x03\n" +
-	"\x1fInboundMovePeerRecoveryEvidence\x12)\n" +
-	"\x10coordinator_guid\x18\x01 \x01(\tR\x0fcoordinatorGuid\x127\n" +
-	"\x17coordinator_incarnation\x18\x02 \x01(\tR\x16coordinatorIncarnation\x127\n" +
-	"\x17participant_incarnation\x18\x03 \x01(\tR\x16participantIncarnation\x12\x1d\n" +
-	"\n" +
-	"inbound_id\x18\x04 \x01(\x03R\tinboundId\x12(\n" +
-	"\x10high_water_epoch\x18\x05 \x01(\x03R\x0ehighWaterEpoch\x12!\n" +
-	"\foperation_id\x18\x06 \x01(\tR\voperationId\x12\x12\n" +
-	"\x04role\x18\a \x01(\tR\x04role\x12\x1a\n" +
-	"\bresource\x18\b \x01(\tR\bresource\x12'\n" +
-	"\x0fsnapshot_digest\x18\t \x01(\tR\x0esnapshotDigest\x12#\n" +
-	"\rkeep_disabled\x18\n" +
-	" \x01(\bR\fkeepDisabled\x12\x16\n" +
-	"\x06active\x18\v \x01(\bR\x06active\x12+\n" +
-	"\x11recovery_required\x18\f \x01(\bR\x10recoveryRequired\"\xb3\x01\n" +
-	"\x1dInboundMovePeerRecoveryStatus\x12@\n" +
-	"\x04peer\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.InboundMovePeerIdentityR\x04peer\x12P\n" +
-	"\bevidence\x18\x02 \x01(\v24.wirecodec.nodepb.v1.InboundMovePeerRecoveryEvidenceR\bevidenceB=Z;github.com/mhsanaei/3x-ui/v3/internal/util/wirecodec/nodepbb\x06proto3"
+	"\n\x0fnode_wire.proto\x12\x13wirecodec.nodepb.v1\"$\n\nStringList\x12\x16\n\x06values\x18\x01 \x03(\tR\x06values\"#\n\tInt64List\x12\x16\n\x06values\x18\x01 \x03(\x03R\x06values\"\xb7\x01\n\rStringListMap\x12I\n\aentries\x18\x01 \x03(\v2/" +
+	".wirecodec.nodepb.v1.StringListMap.EntriesEntryR\aentries\x1a[\n\fEntriesEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x125\n\x05value\x18\x02 \x01(\v2\x1f.wirecodec.nodepb.v1.StringListR\x05value:\x028\x01\"" +
+	"\x96\x01\n\rLastOnlineMap\x12I\n\aentries\x18\x01 \x03(\v2/.wirecodec.nodepb.v1.LastOnlineMap.EntriesEntryR\aentries\x1a:\n\fEntriesEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\x03R\x05value:\x02" +
+	"8\x01\"\x93\x10\n\bEnvelope\x12\x18\n\asuccess\x18\x01 \x01(\bR\asuccess\x12\x10\n\x03msg\x18\x02 \x01(\tR\x03msg\x12\x12\n\x04code\x18\x03 \x01(\tR\x04code\x12W\n\x10traffic_snapshot\x18\n \x01(\v2*.wirecodec.nodepb.v1.NodeTrafficSnapshotV1H" +
+	"\x00R\x0ftrafficSnapshot\x12>\n\binbounds\x18\v \x01(\v2 .wirecodec.nodepb.v1.InboundListH\x00R\binbounds\x12W\n\x0finbound_catalog\x18\f \x01(\v2,.wirecodec.nodepb.v1.RemoteInboundOptionL" +
+	"istH\x00R\x0einboundCatalog\x128\n\ainbound\x18\r \x01(\v2\x1c.wirecodec.nodepb.v1.InboundH\x00R\ainbound\x12\x1f\n\ndeleted_id\x18\x0e \x01(\x03H\x00R\tdeletedId\x12Q\n\x0eguarded_remark\x18\x0f \x01(\v2(.wirecodec.n" +
+	"odepb.v1.GuardedRemarkResultH\x00R\rguardedRemark\x12Q\n\fclient_apply\x18\x10 \x01(\v2,.wirecodec.nodepb.v1.ClientNodeApplyResponseH\x00R\vclientApply\x12Q\n\x0edelete_binding\x18\x11 \x01" +
+	"(\v2(.wirecodec.nodepb.v1.DeleteBindingResultH\x00R\rdeleteBinding\x12Q\n\x0eretire_replica\x18\x12 \x01(\v2(.wirecodec.nodepb.v1.RetireReplicaResultH\x00R\rretireReplica\x12[\n\x12bu" +
+	"lk_reset_traffic\x18\x13 \x01(\v2+.wirecodec.nodepb.v1.BulkResetTrafficResultH\x00R\x10bulkResetTraffic\x12B\n\vstring_list\x18\x14 \x01(\v2\x1f.wirecodec.nodepb.v1.StringListH\x00R\nstrin" +
+	"gList\x12L\n\x0fstring_list_map\x18\x15 \x01(\v2\".wirecodec.nodepb.v1.StringListMapH\x00R\rstringListMap\x12L\n\x0flast_online_map\x18\x16 \x01(\v2\".wirecodec.nodepb.v1.LastOnlineMapH\x00R\rla" +
+	"stOnlineMap\x12V\n\x12client_ips_by_guid\x18\x17 \x01(\v2'.wirecodec.nodepb.v1.ClientIpsByGuidMapH\x00R\x0fclientIpsByGuid\x12Y\n\x12inbound_client_ips\x18\x18 \x01(\v2).wirecodec.nodepb.v1." +
+	"InboundClientIpsListH\x00R\x10inboundClientIps\x12I\n\x0eweb_cert_files\x18\x19 \x01(\v2!.wirecodec.nodepb.v1.WebCertFilesH\x00R\fwebCertFiles\x12H\n\vdescendants\x18\x1a \x01(\v2$.wirecodec.n" +
+	"odepb.v1.NodeSummaryListH\x00R\vdescendants\x12E\n\vhost_groups\x18\x1b \x01(\v2\".wirecodec.nodepb.v1.HostGroupListH\x00R\nhostGroups\x12P\n\rserver_status\x18\x1c \x01(\v2).wirecodec.node" +
+	"pb.v1.ServerStatusResponseH\x00R\fserverStatus\x12H\n\rpanel_restart\x18\x1d \x01(\v2!.wirecodec.nodepb.v1.PanelRestartH\x00R\fpanelRestart\x12K\n\fupdate_panel\x18\x1e \x01(\v2&.wirecodec" +
+	".nodepb.v1.UpdatePanelResultH\x00R\vupdatePanel\x12\\\n\x12move_peer_identity\x18\x1f \x01(\v2,.wirecodec.nodepb.v1.InboundMovePeerIdentityH\x00R\x10movePeerIdentity\x12V\n\x10move_peer" +
+	"_status\x18  \x01(\v2*.wirecodec.nodepb.v1.InboundMovePeerStatusH\x00R\x0emovePeerStatus\x12b\n\x12move_peer_recovery\x18! \x01(\v22.wirecodec.nodepb.v1.InboundMovePeerRecoveryS" +
+	"tatusH\x00R\x10movePeerRecovery\x12X\n\x10config_too_large\x18\" \x01(\v2,.wirecodec.nodepb.v1.ConfigTooLargeRejectionH\x00R\x0econfigTooLargeB\x05\n\x03obj\":\n\x17ConfigTooLargeRejection\x12" +
+	"\x1f\n\vlimit_bytes\x18\x01 \x01(\x03R\nlimitBytes\"E\n\x12FallbackParentInfo\x12\x1b\n\tmaster_id\x18\x01 \x01(\x03R\bmasterId\x12\x12\n\x04path\x18\x02 \x01(\tR\x04path\"\xcf\x03\n\rClientTraffic\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x1d\n\ninbound_i" +
+	"d\x18\x02 \x01(\x03R\tinboundId\x12\x16\n\x06enable\x18\x03 \x01(\bR\x06enable\x12\x14\n\x05email\x18\x04 \x01(\tR\x05email\x12\x12\n\x04uuid\x18\x05 \x01(\tR\x04uuid\x12\x15\n\x06sub_id\x18\x06 \x01(\tR\x05subId\x12\x0e\n\x02up\x18\a \x01(\x03R\x02up\x12\x12\n\x04down\x18\b \x01(\x03R\x04down\x12\x1f\n\vexp" +
+	"iry_time\x18\t \x01(\x03R\nexpiryTime\x12\x14\n\x05total\x18\n \x01(\x03R\x05total\x12\x14\n\x05reset\x18\v \x01(\x05R\x05reset\x12\x1b\n\treset_day\x18\f \x01(\x05R\bresetDay\x12#\n\rreset_weekday\x18\r \x01(\x05R\fresetWeekday\x12\x1b\n\treset_max\x18" +
+	"\x0e \x01(\x05R\bresetMax\x12\x1f\n\vreset_count\x18\x0f \x01(\x05R\nresetCount\x12\x1f\n\vlast_online\x18\x10 \x01(\x03R\nlastOnline\x12$\n\x0elast_sub_fetch\x18\x11 \x01(\x03R\flastSubFetch\"\xba\b\n\aInbound\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x0e\n" +
+	"\x02up\x18\x02 \x01(\x03R\x02up\x12\x12\n\x04down\x18\x03 \x01(\x03R\x04down\x12\x14\n\x05total\x18\x04 \x01(\x03R\x05total\x12\x16\n\x06remark\x18\x05 \x01(\tR\x06remark\x12$\n\x0esub_sort_index\x18\x06 \x01(\x03R\fsubSortIndex\x12(\n\x10exclude_from_sub\x18\a \x01(\bR\x0eexclu" +
+	"deFromSub\x12\x16\n\x06enable\x18\b \x01(\bR\x06enable\x12\x1f\n\vexpiry_time\x18\t \x01(\x03R\nexpiryTime\x12#\n\rtraffic_reset\x18\n \x01(\tR\ftrafficReset\x12*\n\x11traffic_reset_day\x18\v \x01(\x05R\x0ftrafficResetDay\x125\n" +
+	"\x17last_traffic_reset_time\x18\f \x01(\x03R\x14lastTrafficResetTime\x12E\n\fclient_stats\x18\r \x03(\v2\".wirecodec.nodepb.v1.ClientTrafficR\vclientStats\x120\n\x14client_stats_present\x18\x0e " +
+	"\x01(\bR\x12clientStatsPresent\x12;\n\x17preserve_client_traffic\x18\x0f \x01(\bH\x00R\x15preserveClientTraffic\x88\x01\x01\x12\x16\n\x06listen\x18\x10 \x01(\tR\x06listen\x12\x12\n\x04port\x18\x11 \x01(\x05R\x04port\x12\x1a\n\bprotocol\x18\x12 \x01(\tR\bpr" +
+	"otocol\x12\x1a\n\bsettings\x18\x13 \x01(\tR\bsettings\x12'\n\x0fstream_settings\x18\x14 \x01(\tR\x0estreamSettings\x12\x10\n\x03tag\x18\x15 \x01(\tR\x03tag\x12\x1a\n\bsniffing\x18\x16 \x01(\tR\bsniffing\x12\x1c\n\anode_id\x18\x17 \x01(\x03H\x01R\x06nodeId\x88\x01" +
+	"\x01\x12.\n\x13share_addr_strategy\x18\x18 \x01(\tR\x11shareAddrStrategy\x12\x1d\n\nshare_addr\x18\x19 \x01(\tR\tshareAddr\x12!\n\fdisable_flow\x18\x1a \x01(\bR\vdisableFlow\x12(\n\x10origin_node_guid\x18\x1b \x01(\tR\x0eoriginN" +
+	"odeGuid\x12U\n\x0ffallback_parent\x18\x1c \x01(\v2'.wirecodec.nodepb.v1.FallbackParentInfoH\x02R\x0efallbackParent\x88\x01\x01B\x1a\n\x18_preserve_client_trafficB\n\n\b_node_idB\x12\n\x10_fallback_pa" +
+	"rent\"A\n\vInboundList\x122\n\x05items\x18\x01 \x03(\v2\x1c.wirecodec.nodepb.v1.InboundR\x05items\"\xc1\x01\n\x13RemoteInboundOption\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n\x03tag\x18\x02 \x01(\tR\x03tag\x12\x16\n\x06remark\x18\x03 \x01(\tR\x06rem" +
+	"ark\x12\x16\n\x06listen\x18\x04 \x01(\tR\x06listen\x12\x1a\n\bprotocol\x18\x05 \x01(\tR\bprotocol\x12\x12\n\x04port\x18\x06 \x01(\x05R\x04port\x12(\n\x10origin_node_guid\x18\a \x01(\tR\x0eoriginNodeGuid\"Y\n\x17RemoteInboundOptionList\x12>\n\x05it" +
+	"ems\x18\x01 \x03(\v2(.wirecodec.nodepb.v1.RemoteInboundOptionR\x05items\"M\n\x16NodeSnapshotAttachment\x12\x1d\n\ninbound_id\x18\x01 \x01(\x03R\tinboundId\x12\x14\n\x05email\x18\x02 \x01(\tR\x05email\">\n\x16NodeSnaps" +
+	"hotInboundRef\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n\x05token\x18\x02 \x01(\tR\x05token\"\xfe\x02\n\x15NodeSnapshotStructure\x128\n\binbounds\x18\x01 \x03(\v2\x1c.wirecodec.nodepb.v1.InboundR\binbounds\x12)\n\x10inbounds_pr" +
+	"esent\x18\x02 \x01(\bR\x0finboundsPresent\x12M\n\vattachments\x18\x03 \x03(\v2+.wirecodec.nodepb.v1.NodeSnapshotAttachmentR\vattachments\x12/\n\x13attachments_present\x18\x04 \x01(\bR\x12attachmentsP" +
+	"resent\x12N\n\finbound_refs\x18\x05 \x03(\v2+.wirecodec.nodepb.v1.NodeSnapshotInboundRefR\vinboundRefs\x120\n\x14inbound_refs_present\x18\x06 \x01(\bR\x12inboundRefsPresent\"m\n\x12NodeInboun" +
+	"dTraffic\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x0e\n\x02up\x18\x02 \x01(\x03R\x02up\x12\x12\n\x04down\x18\x03 \x01(\x03R\x04down\x12#\n\rcounter_epoch\x18\x04 \x01(\x03R\fcounterEpoch\"\xa7\x03\n\x11NodeClientTraffic\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x1d\n\ninbound_id\x18" +
+	"\x02 \x01(\x03R\tinboundId\x12\x14\n\x05email\x18\x03 \x01(\tR\x05email\x12\x16\n\x06enable\x18\x04 \x01(\bR\x06enable\x12\x0e\n\x02up\x18\x05 \x01(\x03R\x02up\x12\x12\n\x04down\x18\x06 \x01(\x03R\x04down\x12\x14\n\x05total\x18\a \x01(\x03R\x05total\x12\x1f\n\vexpiry_time\x18\b \x01(\x03R\nexpiryT" +
+	"ime\x12\x14\n\x05reset\x18\t \x01(\x05R\x05reset\x12\x1b\n\treset_day\x18\n \x01(\x05R\bresetDay\x12#\n\rreset_weekday\x18\v \x01(\x05R\fresetWeekday\x12\x1b\n\treset_max\x18\f \x01(\x05R\bresetMax\x12\x1f\n\vreset_count\x18\r \x01(\x05R\nresetCo" +
+	"unt\x12\x1f\n\vlast_online\x18\x0e \x01(\x03R\nlastOnline\x12#\n\rcounter_epoch\x18\x0f \x01(\x03R\fcounterEpoch\"\x84\a\n\x15NodeTrafficSnapshotV1\x12\x18\n\aversion\x18\x01 \x01(\x05R\aversion\x12\x1a\n\brevision\x18\x02 \x01(\tR\brevis" +
+	"ion\x12-\n\x12structure_revision\x18\x03 \x01(\tR\x11structureRevision\x12M\n\tstructure\x18\x04 \x01(\v2*.wirecodec.nodepb.v1.NodeSnapshotStructureH\x00R\tstructure\x88\x01\x01\x12P\n\x0finbound_traffic\x18\x05" +
+	" \x03(\v2'.wirecodec.nodepb.v1.NodeInboundTrafficR\x0einboundTraffic\x126\n\x17inbound_traffic_present\x18\x06 \x01(\bR\x15inboundTrafficPresent\x12@\n\aclients\x18\a \x03(\v2&.wirecodec.nod" +
+	"epb.v1.NodeClientTrafficR\aclients\x12'\n\x0fclients_present\x18\b \x01(\bR\x0eclientsPresent\x12I\n\ronline_emails\x18\t \x01(\v2\x1f.wirecodec.nodepb.v1.StringListH\x01R\fonlineEmails\x88\x01\x01\x12" +
+	"H\n\vonline_tree\x18\n \x01(\v2\".wirecodec.nodepb.v1.StringListMapH\x02R\nonlineTree\x88\x01\x01\x12W\n\x13active_inbound_tree\x18\v \x01(\v2\".wirecodec.nodepb.v1.StringListMapH\x03R\x11activeIn" +
+	"boundTree\x88\x01\x01\x12O\n\x0flast_online_map\x18\f \x01(\v2\".wirecodec.nodepb.v1.LastOnlineMapH\x04R\rlastOnlineMap\x88\x01\x01\x12'\n\x0fconfig_sequence\x18\r \x01(\x03R\x0econfigSequenceB\f\n\n_structureB\x10" +
+	"\n\x0e_online_emailsB\x0e\n\f_online_treeB\x16\n\x14_active_inbound_treeB\x12\n\x10_last_online_map\"\xf0\x06\n\x18InboundConfigPushRequest\x12\x14\n\x05total\x18\x01 \x01(\x03R\x05total\x12\x16\n\x06remark\x18\x02 \x01(\tR\x06remar" +
+	"k\x12$\n\x0esub_sort_index\x18\x03 \x01(\x03R\fsubSortIndex\x12(\n\x10exclude_from_sub\x18\x04 \x01(\bR\x0eexcludeFromSub\x12\x16\n\x06enable\x18\x05 \x01(\bR\x06enable\x12\x1f\n\vexpiry_time\x18\x06 \x01(\x03R\nexpiryTime\x12\x16\n\x06listen\x18\a" +
+	" \x01(\tR\x06listen\x12\x12\n\x04port\x18\b \x01(\x05R\x04port\x12\x1a\n\bprotocol\x18\t \x01(\tR\bprotocol\x12\x1a\n\bsettings\x18\n \x01(\tR\bsettings\x12'\n\x0fstream_settings\x18\v \x01(\tR\x0estreamSettings\x12\x10\n\x03tag\x18\f \x01(\tR\x03tag\x12\x1a\n" +
+	"\bsniffing\x18\r \x01(\tR\bsniffing\x12.\n\x13share_addr_strategy\x18\x0e \x01(\tR\x11shareAddrStrategy\x12\x1d\n\nshare_addr\x18\x0f \x01(\tR\tshareAddr\x12!\n\fdisable_flow\x18\x10 \x01(\bR\vdisableFlow\x12(\n\rtraffic" +
+	"_reset\x18\x11 \x01(\tH\x00R\ftrafficReset\x88\x01\x01\x12/\n\x11traffic_reset_day\x18\x12 \x01(\x05H\x01R\x0ftrafficResetDay\x88\x01\x01\x12;\n\x17preserve_client_traffic\x18\x13 \x01(\bH\x02R\x15preserveClientTraffic\x88\x01\x01\x12#\n\rroste" +
+	"r_scoped\x18\x14 \x01(\bR\frosterScoped\x12'\n\x0fremoved_clients\x18\x15 \x03(\tR\x0eremovedClients\x12%\n\x0eremoved_stamps\x18\x1a \x03(\x03R\rremovedStamps\x12\x1f\n\vremoved_ago\x18\x1b \x03(\x03R\nremovedAgoB\x10\n\x0e_traf" +
+	"fic_resetB\x14\n\x12_traffic_reset_dayB\x1a\n\x18_preserve_client_traffic\";\n\x13SubSortIndexRequest\x12$\n\x0esub_sort_index\x18\x01 \x01(\x03R\fsubSortIndex\"p\n\x14GuardedRemarkRequest\x12\x10\n\x03ta" +
+	"g\x18\x01 \x01(\tR\x03tag\x12\x16\n\x06remark\x18\x02 \x01(\tR\x06remark\x12.\n\x13delete_fence_emails\x18\x03 \x03(\tR\x11deleteFenceEmails\"G\n\x13GuardedRemarkResult\x120\n\x14delete_fence_blocked\x18\x01 \x01(\bR\x12deleteFence" +
+	"Blocked\"\xa4\x01\n\x19PushClientTrafficsRequest\x12\x1f\n\vmaster_guid\x18\x01 \x01(\tR\nmasterGuid\x12>\n\btraffics\x18\x02 \x03(\v2\".wirecodec.nodepb.v1.ClientTrafficR\btraffics\x12&\n\x0fjudges_by_ep" +
+	"och\x18\x03 \x01(\bR\rjudgesByEpoch\"!\n\rClientReverse\x12\x10\n\x03tag\x18\x01 \x01(\tR\x03tag\"\x84\x02\n\x0fWireguardDevice\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n\x06enable\x18\x03 \x01(\bR\x06enable\x12\x1f\n\vprivate" +
+	"_key\x18\x04 \x01(\tR\nprivateKey\x12\x1d\n\npublic_key\x18\x05 \x01(\tR\tpublicKey\x12$\n\x0epre_shared_key\x18\x06 \x01(\tR\fpreSharedKey\x12\x1f\n\vallowed_ips\x18\a \x03(\tR\nallowedIps\x12.\n\x13allowed_ips_present\x18\b " +
+	"\x01(\bR\x11allowedIpsPresent\"Q\n\x13WireguardDeviceList\x12:\n\x05items\x18\x01 \x03(\v2$.wirecodec.nodepb.v1.WireguardDeviceR\x05items\"\xc9\x01\n\x16AllowedIPsByInboundMap\x12R\n\aentries\x18\x01 \x03(\v2" +
+	"8.wirecodec.nodepb.v1.AllowedIPsByInboundMap.EntriesEntryR\aentries\x1a[\n\fEntriesEntry\x12\x10\n\x03key\x18\x01 \x01(\x03R\x03key\x125\n\x05value\x18\x02 \x01(\v2\x1f.wirecodec.nodepb.v1.StringListR\x05" +
+	"value:\x028\x01\"\x82\x10\n\x06Client\x12\x13\n\x02id\x18\x01 \x01(\tH\x00R\x02id\x88\x01\x01\x12\x1f\n\bsecurity\x18\x02 \x01(\tH\x01R\bsecurity\x88\x01\x01\x12\x1f\n\bpassword\x18\x03 \x01(\tH\x02R\bpassword\x88\x01\x01\x12\x17\n\x04flow\x18\x04 \x01(\tH\x03R\x04flow\x88\x01\x01\x12A\n\areverse\x18\x05 \x01(\v2" +
+	"\".wirecodec.nodepb.v1.ClientReverseH\x04R\areverse\x88\x01\x01\x122\n\x15reverse_explicit_null\x18\x06 \x01(\bR\x13reverseExplicitNull\x12\x17\n\x04auth\x18\a \x01(\tH\x05R\x04auth\x88\x01\x01\x12Z\n\x11wireguard_devices\x18\b " +
+	"\x01(\v2(.wirecodec.nodepb.v1.WireguardDeviceListH\x06R\x10wireguardDevices\x88\x01\x01\x12+\n\x0fwg_device_limit\x18\t \x01(\x05H\aR\rwgDeviceLimit\x88\x01\x01\x12$\n\vprivate_key\x18\n \x01(\tH\bR\nprivateKey\x88\x01" +
+	"\x01\x12\"\n\npublic_key\x18\v \x01(\tH\tR\tpublicKey\x88\x01\x01\x12E\n\vallowed_ips\x18\f \x01(\v2\x1f.wirecodec.nodepb.v1.StringListH\nR\nallowedIps\x88\x01\x01\x12T\n\x14client_host_rule_ids\x18\r \x01(\v2\x1e.wirecodec" +
+	".nodepb.v1.Int64ListH\vR\x11clientHostRuleIds\x88\x01\x01\x12e\n\x16allowed_ips_by_inbound\x18\x0e \x01(\v2+.wirecodec.nodepb.v1.AllowedIPsByInboundMapH\fR\x13allowedIpsByInbound\x88\x01\x01\x12)\n" +
+	"\x0epre_shared_key\x18\x0f \x01(\tH\rR\fpreSharedKey\x88\x01\x01\x12\"\n\nkeep_alive\x18\x10 \x01(\tH\x0eR\tkeepAlive\x88\x01\x01\x12,\n\x0fforwarded_ports\x18\x11 \x01(\tH\x0fR\x0eforwardedPorts\x88\x01\x01\x12\x1b\n\x06secret\x18\x12 \x01(\tH\x10R\x06secret\x88\x01" +
+	"\x01\x12\x1a\n\x06ad_tag\x18\x13 \x01(\tH\x11R\x05adTag\x88\x01\x01\x12\x19\n\x05email\x18\x14 \x01(\tH\x12R\x05email\x88\x01\x01\x12\x1e\n\blimit_ip\x18\x15 \x01(\x05H\x13R\alimitIp\x88\x01\x01\x12\x1e\n\btotal_gb\x18\x16 \x01(\x03H\x14R\atotalGb\x88\x01\x01\x12$\n\vexpiry_time\x18\x17 \x01(\x03H\x15R\nexpir" +
+	"yTime\x88\x01\x01\x12\x1b\n\x06enable\x18\x18 \x01(\bH\x16R\x06enable\x88\x01\x01\x12\x18\n\x05tg_id\x18\x19 \x01(\x03H\x17R\x04tgId\x88\x01\x01\x12\x1a\n\x06sub_id\x18\x1a \x01(\tH\x18R\x05subId\x88\x01\x01\x12\x19\n\x05group\x18\x1b \x01(\tH\x19R\x05group\x88\x01\x01\x12\x1d\n\acomment\x18\x1c \x01(\tH\x1aR\acomment\x88\x01\x01\x12" +
+	"\x19\n\x05reset\x18\x1d \x01(\x05H\x1bR\x05reset\x88\x01\x01\x12 \n\treset_day\x18\x1e \x01(\x05H\x1cR\bresetDay\x88\x01\x01\x12(\n\rreset_weekday\x18\x1f \x01(\x05H\x1dR\fresetWeekday\x88\x01\x01\x12 \n\treset_max\x18  \x01(\x05H\x1eR\bresetMax\x88\x01\x01\x12(\n\rtraffic_re" +
+	"set\x18! \x01(\tH\x1fR\ftrafficReset\x88\x01\x01\x12/\n\x11traffic_reset_day\x18\" \x01(\x05H R\x0ftrafficResetDay\x88\x01\x01\x12\"\n\ncreated_at\x18# \x01(\x03H!R\tcreatedAt\x88\x01\x01\x12\"\n\nupdated_at\x18$ \x01(\x03H\"R\tupdatedAt\x88\x01\x01\x12" +
+	"\"\n\nlimit_hwid\x18% \x01(\x05H#R\tlimitHwid\x88\x01\x01B\x05\n\x03_idB\v\n\t_securityB\v\n\t_passwordB\a\n\x05_flowB\n\n\b_reverseB\a\n\x05_authB\x14\n\x12_wireguard_devicesB\x12\n\x10_wg_device_limitB\x0e\n\f_priva" +
+	"te_keyB\r\n\v_public_keyB\x0e\n\f_allowed_ipsB\x17\n\x15_client_host_rule_idsB\x19\n\x17_allowed_ips_by_inboundB\x11\n\x0f_pre_shared_keyB\r\n\v_keep_aliveB\x12\n\x10_forwarded_portsB\t\n\a_se" +
+	"cretB\t\n\a_ad_tagB\b\n\x06_emailB\v\n\t_limit_ipB\v\n\t_total_gbB\x0e\n\f_expiry_timeB\t\n\a_enableB\b\n\x06_tg_idB\t\n\a_sub_idB\b\n\x06_groupB\n\n\b_commentB\b\n\x06_resetB\f\n\n_reset_dayB\x10\n\x0e_" +
+	"reset_weekdayB\f\n\n_reset_maxB\x10\n\x0e_traffic_resetB\x14\n\x12_traffic_reset_dayB\r\n\v_created_atB\r\n\v_updated_atB\r\n\v_limit_hwid\"\xa3\x01\n\x15ClientPortableTraffic\x12\x0e\n\x02up\x18\x01 \x01(\x03" +
+	"R\x02up\x12\x12\n\x04down\x18\x02 \x01(\x03R\x04down\x12\x1f\n\vreset_count\x18\x03 \x01(\x05R\nresetCount\x12\x1f\n\vlast_online\x18\x04 \x01(\x03R\nlastOnline\x12$\n\x0elast_sub_fetch\x18\x05 \x01(\x03R\flastSubFetch\"\xf6\x01\n\x13ClientCreateReque" +
+	"st\x128\n\x06client\x18\x01 \x01(\v2\x1b.wirecodec.nodepb.v1.ClientH\x00R\x06client\x88\x01\x01\x12\x1f\n\vinbound_ids\x18\x02 \x03(\x03R\ninboundIds\x12I\n\atraffic\x18\x03 \x01(\v2*.wirecodec.nodepb.v1.ClientPortableTra" +
+	"fficH\x01R\atraffic\x88\x01\x01\x12\"\n\rsub_id_prefix\x18\x04 \x01(\tR\vsubIdPrefixB\t\n\a_clientB\n\n\b_traffic\"Z\n\x13ClientUpdateRequest\x128\n\x06client\x18\x01 \x01(\v2\x1b.wirecodec.nodepb.v1.ClientH\x00R\x06c" +
+	"lient\x88\x01\x01B\t\n\a_client\"6\n\x13ClientDetachRequest\x12\x1f\n\vinbound_ids\x18\x01 \x03(\x03R\ninboundIds\"a\n\x16ClientNodeApplyOutcome\x12\x17\n\anode_id\x18\x01 \x01(\x03R\x06nodeId\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status" +
+	"\x12\x16\n\x06reason\x18\x03 \x01(\tR\x06reason\"\xff\x01\n\x17ClientNodeApplyResponse\x12*\n\x0edelete_outcome\x18\x01 \x01(\tH\x00R\rdeleteOutcome\x88\x01\x01\x122\n\x15delete_pending_reason\x18\x02 \x01(\tR\x13deletePendingReason\x12!" +
+	"\n\fnode_pending\x18\x03 \x01(\bR\vnodePending\x12N\n\fnode_results\x18\x04 \x03(\v2+.wirecodec.nodepb.v1.ClientNodeApplyOutcomeR\vnodeResultsB\x11\n\x0f_delete_outcome\"\xb2\x01\n\x13DeleteBinding" +
+	"Result\x12-\n\x10delete_record_id\x18\x01 \x01(\x03H\x00R\x0edeleteRecordId\x88\x01\x01\x12%\n\x0edelete_version\x18\x02 \x01(\tR\rdeleteVersion\x120\n\x14delete_binding_state\x18\x03 \x01(\tR\x12deleteBindingStateB\x13\n\x11_del" +
+	"ete_record_id\"i\n\x14RetireReplicaRequest\x12\x14\n\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n\bidentity\x18\x02 \x01(\tR\bidentity\x12\x1f\n\vmaster_guid\x18\x03 \x01(\tR\nmasterGuid\"\xbc\x01\n\x13RetireReplicaResult\x12!\n\fno" +
+	"de_pending\x18\x01 \x01(\bR\vnodePending\x12%\n\x0eretire_outcome\x18\x02 \x01(\tR\rretireOutcome\x122\n\x15retire_pending_reason\x18\x03 \x01(\tR\x13retirePendingReason\x12'\n\x0fretire_conflict\x18\x04 \x01(\tR\x0eret" +
+	"ireConflict\"1\n\x17BulkResetTrafficRequest\x12\x16\n\x06emails\x18\x01 \x03(\tR\x06emails\"4\n\x16BulkResetTrafficResult\x12\x1a\n\baffected\x18\x01 \x01(\x03R\baffected\"W\n\x10InboundClientIps\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02" +
+	"id\x12!\n\fclient_email\x18\x02 \x01(\tR\vclientEmail\x12\x10\n\x03ips\x18\x03 \x01(\tR\x03ips\"S\n\x14InboundClientIpsList\x12;\n\x05items\x18\x01 \x03(\v2%.wirecodec.nodepb.v1.InboundClientIpsR\x05items\"=\n\rClient" +
+	"IpEntry\x12\x0e\n\x02ip\x18\x01 \x01(\tR\x02ip\x12\x1c\n\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\"Q\n\x11ClientIpEntryList\x12<\n\aentries\x18\x01 \x03(\v2\".wirecodec.nodepb.v1.ClientIpEntryR\aentries\"\xc7\x01\n\x11EmailClie" +
+	"ntIpsMap\x12N\n\bby_email\x18\x01 \x03(\v23.wirecodec.nodepb.v1.EmailClientIpsMap.ByEmailEntryR\abyEmail\x1ab\n\fByEmailEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12<\n\x05value\x18\x02 \x01(\v2&.wirecodec." +
+	"nodepb.v1.ClientIpEntryListR\x05value:\x028\x01\"\xc5\x01\n\x12ClientIpsByGuidMap\x12L\n\aby_guid\x18\x01 \x03(\v23.wirecodec.nodepb.v1.ClientIpsByGuidMap.ByGuidEntryR\x06byGuid\x1aa\n\vByGuidE" +
+	"ntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12<\n\x05value\x18\x02 \x01(\v2&.wirecodec.nodepb.v1.EmailClientIpsMapR\x05value:\x028\x01\"I\n\x1bDropDepletedSessionsRequest\x12\x12\n\x04guid\x18\x01 \x01(\tR\x04guid\x12\x16\n\x06emails\x18" +
+	"\x02 \x03(\tR\x06emails\"0\n\x16DepletionEmailsRequest\x12\x16\n\x06emails\x18\x01 \x03(\tR\x06emails\"3\n\x12UpdatePanelRequest\x12\x15\n\x03dev\x18\x01 \x01(\bH\x00R\x03dev\x88\x01\x01B\x06\n\x04_dev\"*\n\x11UpdatePanelResult\x12\x15\n\x06run_id\x18\x01 " +
+	"\x01(\tR\x05runId\"l\n\fPanelRestart\x12\x12\n\x04port\x18\x01 \x01(\x05R\x04port\x12\x10\n\x03tls\x18\x02 \x01(\bR\x03tls\x12\x1b\n\tnext_port\x18\x03 \x01(\x05R\bnextPort\x12\x19\n\bnext_tls\x18\x04 \x01(\bR\anextTls\"T\n\fWebCertFiles\x12\"\n\rweb_cert_f" +
+	"ile\x18\x01 \x01(\tR\vwebCertFile\x12 \n\fweb_key_file\x18\x02 \x01(\tR\nwebKeyFile\"\xe9\x06\n\rNodeTelemetry\x12\x1d\n\nsampled_at\x18\x01 \x01(\x03R\tsampledAt\x12/\n\x11sample_age_millis\x18\x02 \x01(\x03H\x00R\x0fsampleAgeMilli" +
+	"s\x88\x01\x01\x12%\n\x0eresource_scope\x18\x03 \x01(\tR\rresourceScope\x12\x1c\n\acpu_pct\x18\x04 \x01(\x01H\x01R\x06cpuPct\x88\x01\x01\x12*\n\x0ephysical_cores\x18\x05 \x01(\x05H\x02R\rphysicalCores\x88\x01\x01\x12(\n\rlogical_cores\x18\x06 \x01(\x05H\x03R\flogica" +
+	"lCores\x88\x01\x01\x12)\n\x0emem_used_bytes\x18\a \x01(\x04H\x04R\fmemUsedBytes\x88\x01\x01\x12+\n\x0fmem_total_bytes\x18\b \x01(\x04H\x05R\rmemTotalBytes\x88\x01\x01\x123\n\x13mem_available_bytes\x18\t \x01(\x04H\x06R\x11memAvailableBytes\x88\x01\x01" +
+	"\x12 \n\ttcp_count\x18\n \x01(\x05H\aR\btcpCount\x88\x01\x01\x12 \n\tudp_count\x18\v \x01(\x05H\bR\budpCount\x88\x01\x01\x12\x19\n\x05load1\x18\f \x01(\x01H\tR\x05load1\x88\x01\x01\x12\x19\n\x05load5\x18\r \x01(\x01H\nR\x05load5\x88\x01\x01\x12\x1b\n\x06load15\x18\x0e \x01(\x01H\vR\x06load15\x88\x01" +
+	"\x01\x12$\n\vuptime_secs\x18\x0f \x01(\x04H\fR\nuptimeSecs\x88\x01\x01\x12\x1a\n\x06net_up\x18\x10 \x01(\x04H\rR\x05netUp\x88\x01\x01\x12\x1e\n\bnet_down\x18\x11 \x01(\x04H\x0eR\anetDown\x88\x01\x01B\x14\n\x12_sample_age_millisB\n\n\b_cpu_pctB\x11\n\x0f_physical_cor" +
+	"esB\x10\n\x0e_logical_coresB\x11\n\x0f_mem_used_bytesB\x12\n\x10_mem_total_bytesB\x16\n\x14_mem_available_bytesB\f\n\n_tcp_countB\f\n\n_udp_countB\b\n\x06_load1B\b\n\x06_load5B\t\n\a_load15B\x0e\n\f_upt" +
+	"ime_secsB\t\n\a_net_upB\v\n\t_net_down\"\xef\x04\n\vNodeSummary\x12\x12\n\x04guid\x18\x01 \x01(\tR\x04guid\x12\x1f\n\vparent_guid\x18\x02 \x01(\tR\nparentGuid\x12\x12\n\x04name\x18\x03 \x01(\tR\x04name\x12\x18\n\aaddress\x18\x04 \x01(\tR\aaddress\x12\x16\n" +
+	"\x06scheme\x18\x05 \x01(\tR\x06scheme\x12\x12\n\x04port\x18\x06 \x01(\x05R\x04port\x12\x16\n\x06status\x18\a \x01(\tR\x06status\x12%\n\x0elast_heartbeat\x18\b \x01(\x03R\rlastHeartbeat\x12\x1d\n\nlatency_ms\x18\t \x01(\x05R\tlatencyMs\x12#\n\rpanel_versi" +
+	"on\x18\n \x01(\tR\fpanelVersion\x12!\n\fxray_version\x18\v \x01(\tR\vxrayVersion\x12\x1d\n\nxray_state\x18\f \x01(\tR\txrayState\x12\x1d\n\nxray_error\x18\r \x01(\tR\txrayError\x12\x1d\n\aenabled\x18\x0e \x01(\bH\x00R\aenabled\x88\x01\x01" +
+	"\x12\x1b\n\tbase_path\x18\x0f \x01(\tR\bbasePath\x12E\n\ttelemetry\x18\x10 \x01(\v2\".wirecodec.nodepb.v1.NodeTelemetryH\x01R\ttelemetry\x88\x01\x01\x124\n\x05below\x18\x11 \x03(\v2\x1e.wirecodec.nodepb.v1.ServerRefR\x05b" +
+	"elow\x12\x1a\n\binstance\x18\x12 \x01(\tR\binstanceB\n\n\b_enabledB\f\n\n_telemetry\";\n\tServerRef\x12\x12\n\x04guid\x18\x01 \x01(\tR\x04guid\x12\x1a\n\binstance\x18\x02 \x01(\tR\binstance\"I\n\x0fNodeSummaryList\x126\n\x05items\x18\x01 " +
+	"\x03(\v2 .wirecodec.nodepb.v1.NodeSummaryR\x05items\"u\n\x17NetworkTrafficSelection\x12\x12\n\x04mode\x18\x01 \x01(\tR\x04mode\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n\tavailable\x18\x03 \x01(\bR\tavailable\x12\x14\n\x05error" +
+	"\x18\x04 \x01(\tR\x05error\"\xc1\x01\n\x0eNodeOnlineHost\x12\x15\n\x06age_ms\x18\x01 \x01(\x03R\x05ageMs\x12\x16\n\x06emails\x18\x02 \x03(\tR\x06emails\x12%\n\x0eemails_present\x18\x03 \x01(\bR\remailsPresent\x12\x16\n\x06active\x18\x04 \x03(\tR\x06active\x12%\n\x0eacti" +
+	"ve_present\x18\x05 \x01(\bR\ractivePresent\x12\x1a\n\bcoverage\x18\x06 \x01(\bR\bcoverage\"\xde\x01\n\x10NodeOnlineReport\x12F\n\x05hosts\x18\x01 \x03(\v20.wirecodec.nodepb.v1.NodeOnlineReport.HostsEntryR\x05hos" +
+	"ts\x12#\n\rhosts_present\x18\x02 \x01(\bR\fhostsPresent\x1a]\n\nHostsEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x129\n\x05value\x18\x02 \x01(\v2#.wirecodec.nodepb.v1.NodeOnlineHostR\x05value:\x028\x01\"\xa3\r\n\fServerStatu" +
+	"s\x12^\n\x11network_interface\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.NetworkTrafficSelectionH\x00R\x10networkInterface\x88\x01\x01\x12%\n\x0eresource_scope\x18\x02 \x01(\tR\rresourceScope\x12/\n\x13unavailabl" +
+	"e_metrics\x18\x03 \x03(\tR\x12unavailableMetrics\x12/\n\x11sample_age_millis\x18\x04 \x01(\x03H\x01R\x0fsampleAgeMillis\x88\x01\x01\x12\x10\n\x03cpu\x18\x05 \x01(\x01R\x03cpu\x12\x1b\n\tcpu_cores\x18\x06 \x01(\x05R\bcpuCores\x12\x1f\n\vlogical_pro\x18\a \x01" +
+	"(\x05R\nlogicalPro\x12\"\n\rcpu_speed_mhz\x18\b \x01(\x01R\vcpuSpeedMhz\x12\x1f\n\vmem_current\x18\t \x01(\x04R\nmemCurrent\x12\x1b\n\tmem_total\x18\n \x01(\x04R\bmemTotal\x12(\n\rmem_available\x18\v \x01(\x04H\x02R\fmemAvailabl" +
+	"e\x88\x01\x01\x12!\n\fswap_current\x18\f \x01(\x04R\vswapCurrent\x12\x1d\n\nswap_total\x18\r \x01(\x04R\tswapTotal\x12!\n\fdisk_current\x18\x0e \x01(\x04R\vdiskCurrent\x12\x1d\n\ndisk_total\x18\x0f \x01(\x04R\tdiskTotal\x12 \n\fdisk_io_re" +
+	"ad\x18\x10 \x01(\x04R\ndiskIoRead\x12\"\n\rdisk_io_write\x18\x11 \x01(\x04R\vdiskIoWrite\x12*\n\x11disk_traffic_read\x18\x12 \x01(\x04R\x0fdiskTrafficRead\x12,\n\x12disk_traffic_write\x18\x13 \x01(\x04R\x10diskTrafficWrite\x12\x1d\n\n" +
+	"xray_state\x18\x14 \x01(\tR\txrayState\x12$\n\x0exray_error_msg\x18\x15 \x01(\tR\fxrayErrorMsg\x12!\n\fxray_version\x18\x16 \x01(\tR\vxrayVersion\x121\n\x14amneziawg_configured\x18\x17 \x01(\bR\x13amneziawgConfigure" +
+	"d\x12+\n\x11amneziawg_running\x18\x18 \x01(\bR\x10amneziawgRunning\x12#\n\rpanel_version\x18\x19 \x01(\tR\fpanelVersion\x12\x1d\n\npanel_guid\x18\x1a \x01(\tR\tpanelGuid\x12\x16\n\x06uptime\x18\x1b \x01(\x04R\x06uptime\x12\x14\n\x05loads\x18\x1c " +
+	"\x03(\x01R\x05loads\x12\x1b\n\ttcp_count\x18\x1d \x01(\x05R\btcpCount\x12\x1b\n\tudp_count\x18\x1e \x01(\x05R\budpCount\x12\x1a\n\tnet_io_up\x18\x1f \x01(\x04R\anetIoUp\x12\x1e\n\vnet_io_down\x18  \x01(\x04R\tnetIoDown\x12!\n\rnet_io_pkt_up\x18! \x01(" +
+	"\x04R\nnetIoPktUp\x12%\n\x0fnet_io_pkt_down\x18\" \x01(\x04R\fnetIoPktDown\x12(\n\x10net_traffic_sent\x18# \x01(\x04R\x0enetTrafficSent\x12(\n\x10net_traffic_recv\x18$ \x01(\x04R\x0enetTrafficRecv\x12/\n\x14net_traffi" +
+	"c_pkt_sent\x18% \x01(\x04R\x11netTrafficPktSent\x12/\n\x14net_traffic_pkt_recv\x18& \x01(\x04R\x11netTrafficPktRecv\x12 \n\fpublic_ip_v4\x18' \x01(\tR\npublicIpV4\x12 \n\fpublic_ip_v6\x18( \x01(\tR\npublicIp" +
+	"V6\x12*\n\x11app_stats_threads\x18) \x01(\rR\x0fappStatsThreads\x12\"\n\rapp_stats_mem\x18* \x01(\x04R\vappStatsMem\x12(\n\x10app_stats_uptime\x18+ \x01(\x04R\x0eappStatsUptimeB\x14\n\x12_network_interfaceB\x14\n\x12" +
+	"_sample_age_millisB\x10\n\x0e_mem_available\"\xbe\x01\n\x14ServerStatusResponse\x12>\n\x06status\x18\x01 \x01(\v2!.wirecodec.nodepb.v1.ServerStatusH\x00R\x06status\x88\x01\x01\x12K\n\vnode_online\x18\x02 \x01(\v2%.w" +
+	"irecodec.nodepb.v1.NodeOnlineReportH\x01R\nnodeOnline\x88\x01\x01B\t\n\a_statusB\x0e\n\f_node_online\"\xb7\t\n\tHostGroup\x12\x19\n\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x1f\n\vinbound_ids\x18\x02 \x03(\x03R\ninbound" +
+	"Ids\x12\x14\n\x05hosts\x18\x03 \x03(\tR\x05hosts\x12\x1d\n\nsort_order\x18\x04 \x01(\x05R\tsortOrder\x12\x16\n\x06remark\x18\x05 \x01(\tR\x06remark\x12-\n\x12server_description\x18\x06 \x01(\tR\x11serverDescription\x12\x1f\n\vis_disabled\x18\a \x01(\bR\n" +
+	"isDisabled\x12\x1b\n\tis_hidden\x18\b \x01(\bR\bisHidden\x12\x12\n\x04tags\x18\t \x03(\tR\x04tags\x12\x12\n\x04port\x18\n \x01(\x05R\x04port\x12\x1a\n\bsecurity\x18\v \x01(\tR\bsecurity\x12\x10\n\x03sni\x18\f \x01(\tR\x03sni\x12\x12\n\x04snis\x18\r \x03(\tR\x04snis\x12*\n\x11s" +
+	"ni_shared_random\x18\x0e \x01(\bR\x0fsniSharedRandom\x12\x1f\n\vhost_header\x18\x0f \x01(\tR\nhostHeader\x12\x12\n\x04path\x18\x10 \x01(\tR\x04path\x12\x12\n\x04alpn\x18\x11 \x03(\tR\x04alpn\x12 \n\vfingerprint\x18\x12 \x01(\tR\vfingerprint\x12#\n\r" +
+	"cipher_suites\x18\x13 \x01(\tR\fcipherSuites\x129\n\x19override_sni_from_address\x18\x14 \x01(\bR\x16overrideSniFromAddress\x12$\n\x0ekeep_sni_blank\x18\x15 \x01(\bR\fkeepSniBlank\x125\n\x17pinned_peer_cert" +
+	"_sha256\x18\x16 \x03(\tR\x14pinnedPeerCertSha256\x126\n\x18verify_peer_cert_by_name\x18\x17 \x01(\tR\x14verifyPeerCertByName\x12%\n\x0eallow_insecure\x18\x18 \x01(\bR\rallowInsecure\x12&\n\x0fech_config_list\x18" +
+	"\x19 \x01(\tR\rechConfigList\x12\x1d\n\nmux_params\x18\x1a \x01(\tR\tmuxParams\x12%\n\x0esockopt_params\x18\x1b \x01(\tR\rsockoptParams\x12\x1d\n\nfinal_mask\x18\x1c \x01(\tR\tfinalMask\x12\x1f\n\vvless_route\x18\x1d \x01(\tR\nvlessR" +
+	"oute\x123\n\x16exclude_from_sub_types\x18\x1e \x03(\tR\x13excludeFromSubTypes\x12\x1d\n\nnode_guids\x18\x1f \x03(\tR\tnodeGuids\x12*\n\x11mihomo_ip_version\x18  \x01(\tR\x0fmihomoIpVersion\x12#\n\rmihomo_x25519\x18" +
+	"! \x01(\bR\fmihomoX25519\x12!\n\fshuffle_host\x18\" \x01(\bR\vshuffleHost\x12!\n\frandom_count\x18# \x01(\x05R\vrandomCount\"E\n\rHostGroupList\x124\n\x05items\x18\x01 \x03(\v2\x1e.wirecodec.nodepb.v1.HostGr" +
+	"oupR\x05items\"i\n\x17InboundMovePeerIdentity\x12\x18\n\aversion\x18\x01 \x01(\x05R\aversion\x12\x12\n\x04guid\x18\x02 \x01(\tR\x04guid\x12 \n\vincarnation\x18\x03 \x01(\tR\vincarnation\"\xde\x02\n\x16InboundMoveRebindProof\x121\n\x14pr" +
+	"evious_coordinator\x18\x01 \x01(\tR\x13previousCoordinator\x121\n\x14previous_participant\x18\x02 \x01(\tR\x13previousParticipant\x12\x1a\n\breserved\x18\x03 \x01(\bR\breserved\x12\x1a\n\brequired\x18\x04 \x03(\tR\brequir" +
+	"ed\x12\x18\n\apending\x18\x05 \x01(\tR\apending\x12\x1a\n\baborting\x18\x06 \x01(\bR\baborting\x12#\n\rsource_digest\x18\a \x01(\tR\fsourceDigest\x12-\n\x12destination_digest\x18\b \x01(\tR\x11destinationDigest\x12\x1c\n\tunstar" +
+	"ted\x18\t \x01(\bR\tunstarted\"\xc5\x05\n\x16InboundMovePeerRequest\x12@\n\x04peer\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.InboundMovePeerIdentityR\x04peer\x12)\n\x10coordinator_guid\x18\x02 \x01(\tR\x0fcoordinat" +
+	"orGuid\x127\n\x17coordinator_incarnation\x18\x03 \x01(\tR\x16coordinatorIncarnation\x12!\n\foperation_id\x18\x04 \x01(\tR\voperationId\x12\x14\n\x05epoch\x18\x05 \x01(\x03R\x05epoch\x12\x1d\n\ninbound_id\x18\x06 \x01(\x03R\tinboundI" +
+	"d\x12\x12\n\x04role\x18\a \x01(\tR\x04role\x12\x1a\n\bresource\x18\b \x01(\tR\bresource\x12'\n\x0fsnapshot_digest\x18\t \x01(\tR\x0esnapshotDigest\x12#\n\rkeep_disabled\x18\n \x01(\bR\fkeepDisabled\x12\x12\n\x04step\x18\v \x01(\tR\x04step\x12%\n" +
+	"\x0erequest_digest\x18\f \x01(\tR\rrequestDigest\x12\x14\n\x05stage\x18\r \x01(\fR\x05stage\x12*\n\x11expected_local_id\x18\x0e \x01(\x03R\x0fexpectedLocalId\x12'\n\x0frecover_runtime\x18\x0f \x01(\bR\x0erecoverRuntime\x124\n\x16all" +
+	"ow_unreserved_abort\x18\x10 \x01(\bR\x14allowUnreservedAbort\x12H\n\x06rebind\x18\x11 \x01(\v2+.wirecodec.nodepb.v1.InboundMoveRebindProofH\x00R\x06rebind\x88\x01\x01B\t\n\a_rebind\"\xd5\x03\n\x15InboundMovePe" +
+	"erStatus\x12@\n\x04peer\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.InboundMovePeerIdentityR\x04peer\x12!\n\foperation_id\x18\x02 \x01(\tR\voperationId\x12\x14\n\x05epoch\x18\x03 \x01(\x03R\x05epoch\x12\x1d\n\ninbound_id\x18\x04 \x01(" +
+	"\x03R\tinboundId\x12\x12\n\x04role\x18\x05 \x01(\tR\x04role\x12\x1a\n\bresource\x18\x06 \x01(\tR\bresource\x12'\n\x0fsnapshot_digest\x18\a \x01(\tR\x0esnapshotDigest\x12#\n\rkeep_disabled\x18\b \x01(\bR\fkeepDisabled\x12\x12\n\x04step\x18\t \x01" +
+	"(\tR\x04step\x12%\n\x0erequest_digest\x18\n \x01(\tR\rrequestDigest\x12'\n\x0fevidence_digest\x18\v \x01(\tR\x0eevidenceDigest\x12\x16\n\x06active\x18\f \x01(\bR\x06active\x12(\n\x10local_inbound_id\x18\r \x01(\x03R\x0elocalInbou" +
+	"ndId\"\xac\x01\n\x1eInboundMovePeerRecoveryRequest\x12@\n\x04peer\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.InboundMovePeerIdentityR\x04peer\x12)\n\x10coordinator_guid\x18\x02 \x01(\tR\x0fcoordinatorGuid\x12\x1d" +
+	"\n\ninbound_id\x18\x03 \x01(\x03R\tinboundId\"\xed\x03\n\x1fInboundMovePeerRecoveryEvidence\x12)\n\x10coordinator_guid\x18\x01 \x01(\tR\x0fcoordinatorGuid\x127\n\x17coordinator_incarnation\x18\x02 \x01(\tR\x16coordin" +
+	"atorIncarnation\x127\n\x17participant_incarnation\x18\x03 \x01(\tR\x16participantIncarnation\x12\x1d\n\ninbound_id\x18\x04 \x01(\x03R\tinboundId\x12(\n\x10high_water_epoch\x18\x05 \x01(\x03R\x0ehighWaterEpoch\x12!\n\fo" +
+	"peration_id\x18\x06 \x01(\tR\voperationId\x12\x12\n\x04role\x18\a \x01(\tR\x04role\x12\x1a\n\bresource\x18\b \x01(\tR\bresource\x12'\n\x0fsnapshot_digest\x18\t \x01(\tR\x0esnapshotDigest\x12#\n\rkeep_disabled\x18\n \x01(\bR\fkeepDi" +
+	"sabled\x12\x16\n\x06active\x18\v \x01(\bR\x06active\x12+\n\x11recovery_required\x18\f \x01(\bR\x10recoveryRequired\"\xb3\x01\n\x1dInboundMovePeerRecoveryStatus\x12@\n\x04peer\x18\x01 \x01(\v2,.wirecodec.nodepb.v1.Inbo" +
+	"undMovePeerIdentityR\x04peer\x12P\n\bevidence\x18\x02 \x01(\v24.wirecodec.nodepb.v1.InboundMovePeerRecoveryEvidenceR\bevidenceB=Z;github.com/mhsanaei/3x-ui/v3/internal/u" +
+	"til/wirecodec/nodepbb\x06proto3" +
+	""
 
 var (
 	file_node_wire_proto_rawDescOnce sync.Once
