@@ -559,6 +559,12 @@ func (a *InboundController) setInboundEnable(c *gin.Context) {
 	websocket.BroadcastInvalidate(websocket.MessageTypeInbounds)
 }
 
+// isScheduledReset reports a reset of the cycle that a master passes on: the nodes of this panel make it by
+// themselves too, so one that was away must not have it repeated over what it counted since.
+func isScheduledReset(c *gin.Context) bool {
+	return c.GetHeader(wirecodec.ScheduledResetHeader) == "1"
+}
+
 // resetInboundTraffic resets traffic counters for a specific inbound.
 func (a *InboundController) resetInboundTraffic(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
@@ -567,7 +573,11 @@ func (a *InboundController) resetInboundTraffic(c *gin.Context) {
 		return
 	}
 
-	needRestart, err := a.inboundService.ResetInboundTraffic(id)
+	reset := a.inboundService.ResetInboundTraffic
+	if isScheduledReset(c) {
+		reset = a.inboundService.ResetInboundTrafficOnSchedule
+	}
+	needRestart, err := reset(id)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
@@ -633,6 +643,7 @@ const maxPushedClientTraffics = 1 << 18
 func (a *InboundController) pushClientTraffics(c *gin.Context) {
 	var masterGuid string
 	var traffics []*xray.ClientTraffic
+	var judgesByEpoch bool
 	if isProtobufRequest(c) {
 		var pbReq nodepb.PushClientTrafficsRequest
 		if err := readProtoBody(c, wirecodec.MaxDecodedConfigBytes, &pbReq, func(raw []byte) error {
@@ -641,7 +652,7 @@ func (a *InboundController) pushClientTraffics(c *gin.Context) {
 			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 			return
 		}
-		masterGuid = pbReq.MasterGuid
+		masterGuid, judgesByEpoch = pbReq.MasterGuid, pbReq.JudgesByEpoch
 		if len(pbReq.Traffics) > 0 {
 			traffics = make([]*xray.ClientTraffic, len(pbReq.Traffics))
 			for i, item := range pbReq.Traffics {
@@ -651,8 +662,9 @@ func (a *InboundController) pushClientTraffics(c *gin.Context) {
 		}
 	} else {
 		var req struct {
-			MasterGuid string          `json:"masterGuid"`
-			Traffics   json.RawMessage `json:"traffics"`
+			MasterGuid    string          `json:"masterGuid"`
+			Traffics      json.RawMessage `json:"traffics"`
+			JudgesByEpoch bool            `json:"judgesByEpoch"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -664,7 +676,15 @@ func (a *InboundController) pushClientTraffics(c *gin.Context) {
 			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 			return
 		}
-		masterGuid = req.MasterGuid
+		masterGuid, judgesByEpoch = req.MasterGuid, req.JudgesByEpoch
+	}
+	if !judgesByEpoch {
+		// Up to v3.13.0 a master takes a higher count for a renewal this node made by itself.
+		for _, traffic := range traffics {
+			if traffic != nil {
+				traffic.ResetCount = 0
+			}
+		}
 	}
 	if err := a.inboundService.AcceptGlobalTraffic(masterGuid, traffics); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -717,7 +737,25 @@ func (a *InboundController) importInbound(c *gin.Context) {
 // resolveHost mirrors SubService.ResolveRequest's host: trusted X-Forwarded-Host,
 // else the dialed request Host. X-Real-IP names the visitor, not the panel (#6589).
 func resolveHost(c *gin.Context) string {
-	if isTrustedForwardedRequest(c) {
+	return resolveRequestHost(c, isTrustedForwardedRequest(c))
+}
+
+func resolveHostWithContext(c *gin.Context, ctx context.Context) (string, error) {
+	if ctx == nil {
+		return resolveHost(c), nil
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	host := resolveRequestHost(c, isTrustedForwardedRequestWithContext(c, ctx))
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return host, nil
+}
+
+func resolveRequestHost(c *gin.Context, trustedForwarded bool) string {
+	if trustedForwarded {
 		if h := strings.TrimSpace(c.GetHeader("X-Forwarded-Host")); h != "" {
 			if i := strings.Index(h, ","); i >= 0 {
 				h = strings.TrimSpace(h[:i])
@@ -801,10 +839,32 @@ func (a *InboundController) getTrafficSnapshot(c *gin.Context) {
 		c.Header(snapshotdiag.Header, traceparent)
 	}
 	user := session.GetLoginUser(c)
-	snapshot, err := a.inboundService.GetNodeTrafficSnapshot(ctx, user.Id, c.Query("revision"), c.Query("structureRevision"), c.Query("omitLastOnline") == "1")
+	query := c.Request.URL.Query()
+	if query.Has("structurePart") || query.Has("partToken") {
+		a.getTrafficSnapshotPart(c, ctx, diagnostic, user.Id)
+		return
+	}
+	structureMode := c.Query("structureMode")
+	if structureMode != "" && structureMode != runtime.SnapshotStructureModePartsV1 {
+		writeSnapshotError(c, http.StatusBadRequest, "", "invalid snapshot structure mode")
+		return
+	}
+	snapshot, err := a.inboundService.GetNodeTrafficSnapshotWithMode(ctx, user.Id, c.Query("revision"), c.Query("structureRevision"), c.Query("omitLastOnline") == "1", structureMode)
 	if err != nil {
 		if diagnostic != nil {
 			logSnapshotResponse(diagnostic, "build", snapshotServerOutcome(ctx, "database"), false, false, nil, 0)
+		}
+		if errors.Is(err, service.ErrSnapshotInvalidRequest) {
+			writeSnapshotError(c, http.StatusBadRequest, "", err.Error())
+			return
+		}
+		if errors.Is(err, service.ErrSnapshotPartStale) {
+			writeSnapshotError(c, http.StatusConflict, wirecodec.SnapshotPartStaleCode, err.Error())
+			return
+		}
+		if errors.Is(err, service.ErrSnapshotRevisionInvalid) {
+			writeSnapshotError(c, http.StatusInternalServerError, "", err.Error())
+			return
 		}
 		jsonObj(c, nil, err)
 		return
@@ -849,6 +909,82 @@ func (a *InboundController) getTrafficSnapshot(c *gin.Context) {
 	}
 	logSnapshotResponse(diagnostic, "response", snapshotServerOutcome(ctx, result), snapshot.Structure != nil,
 		writer.Header().Get("Content-Encoding") == "gzip", writer, snapshotdiag.Measure(time.Since(builtAt)-writer.write))
+}
+
+func (a *InboundController) getTrafficSnapshotPart(c *gin.Context, ctx context.Context, diagnostic *snapshotdiag.ServerAttempt, userID int) {
+	c.Header("Cache-Control", "no-store")
+	query := c.Request.URL.Query()
+	if query.Has("structureMode") || query.Has("revision") || query.Has("structureRevision") || query.Has("omitLastOnline") {
+		writeSnapshotError(c, http.StatusBadRequest, "", "invalid snapshot part parameters")
+		return
+	}
+	rawID := c.Query("structurePart")
+	partToken := c.Query("partToken")
+	inboundID, parseErr := strconv.Atoi(rawID)
+	if parseErr != nil || inboundID <= 0 || strconv.Itoa(inboundID) != rawID || !service.IsValidSnapshotPartToken(partToken) {
+		writeSnapshotError(c, http.StatusBadRequest, "", "invalid snapshot part parameters")
+		return
+	}
+	part, err := a.inboundService.GetNodeTrafficSnapshotPart(ctx, userID, inboundID, partToken)
+	if err != nil {
+		if diagnostic != nil {
+			outcome := "database"
+			if errors.Is(err, service.ErrSnapshotPartStale) {
+				outcome = "stale_part"
+			}
+			logSnapshotResponse(diagnostic, "part", snapshotServerOutcome(ctx, outcome), true, false, nil, 0)
+		}
+		switch {
+		case errors.Is(err, service.ErrSnapshotInvalidRequest):
+			writeSnapshotError(c, http.StatusBadRequest, "", err.Error())
+		case errors.Is(err, service.ErrSnapshotPartStale):
+			writeSnapshotError(c, http.StatusConflict, wirecodec.SnapshotPartStaleCode, err.Error())
+		case errors.Is(err, service.ErrSnapshotRevisionInvalid):
+			writeSnapshotError(c, http.StatusInternalServerError, "", err.Error())
+		default:
+			writeSnapshotError(c, http.StatusInternalServerError, "", "failed to load snapshot structure part")
+		}
+		return
+	}
+	c.Header(wirecodec.SnapshotPartTokenHeader, partToken)
+	writePart := func() {
+		writeNodeObj(c, part, nil, func() *nodepb.Envelope {
+			return &nodepb.Envelope{
+				Obj: &nodepb.Envelope_Inbound{
+					Inbound: runtime.InboundPartToProto(part),
+				},
+			}
+		})
+	}
+	if diagnostic == nil {
+		writePart()
+		return
+	}
+	writer := &snapshotResponseWriter{ResponseWriter: c.Writer}
+	c.Writer = writer
+	defer func() { c.Writer = writer.ResponseWriter }()
+	builtAt, errorCount := time.Now(), len(c.Errors)
+	writePart()
+	result := "success"
+	if writer.failed {
+		result = "write_error"
+	} else if len(c.Errors) > errorCount {
+		result = "encode_error"
+	}
+	logSnapshotResponse(diagnostic, "part", snapshotServerOutcome(ctx, result), true,
+		writer.Header().Get("Content-Encoding") == "gzip", writer, snapshotdiag.Measure(time.Since(builtAt)-writer.write))
+}
+
+func writeSnapshotError(c *gin.Context, status int, code, msg string) {
+	if wantsProtobufResponse(c) {
+		writeProtoEnvelope(c, status, &nodepb.Envelope{Success: false, Code: code, Msg: msg})
+		return
+	}
+	c.JSON(status, struct {
+		Success bool   `json:"success"`
+		Code    string `json:"code,omitempty"`
+		Msg     string `json:"msg"`
+	}{Success: false, Code: code, Msg: msg})
 }
 
 type snapshotResponseWriter struct {

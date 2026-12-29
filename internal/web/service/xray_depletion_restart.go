@@ -49,7 +49,7 @@ func markSessionDropPending() uint64 {
 	pendingDropProcess.Store(xrayState.activeCleanupProcess())
 	pendingXraySessionDrop.Store(true)
 	sessionDropMu.Unlock()
-	xrayState.cancelStartup()
+	xrayState.cancelStartupForRemoval()
 	return gen
 }
 
@@ -122,17 +122,47 @@ func removalLeavesXraySessions(inbound *model.Inbound) bool {
 }
 
 func queueLocalDepletionRestart(batch *trafficMutationBatch) {
-	for _, plan := range batch.localPlans {
-		if plan.action != trafficRemoveUser || !removalLeavesXraySessions(&plan.inbound) {
-			continue
-		}
-		enabled, err := (&SettingService{}).GetRestartXrayOnClientDepleted()
-		if err != nil {
-			logger.Warning("get restartXrayOnClientDepleted failed:", err)
-		} else if enabled {
-			markSessionDropPending()
-		}
+	if batch == nil {
 		return
+	}
+	hasRemoval := false
+	for _, plan := range batch.localPlans {
+		if plan.action == trafficRemoveUser && removalLeavesXraySessions(&plan.inbound) {
+			hasRemoval = true
+			break
+		}
+	}
+	if !hasRemoval {
+		return
+	}
+	enabled, err := (&SettingService{}).GetRestartXrayOnClientDepleted()
+	if err != nil {
+		logger.Warning("get restartXrayOnClientDepleted failed:", err)
+		return
+	}
+	if !enabled {
+		return
+	}
+	if batch.localOutcome.removalsConfirmed && batch.localOutcome.process != nil && batch.localOutcome.config != nil {
+		if lock.TryLock() {
+			skip := targetedCutoffAuthorityValidLocked(batch.localOutcome.process, batch.localOutcome.config)
+			lock.Unlock()
+			if skip {
+				return
+			}
+		}
+	}
+	markSessionDropPending()
+}
+
+// ApplyTrafficMaintenance acts on what InboundService.AddTraffic reports: only that call knows the core
+// API refused a change, so a caller that drops the answer leaves the core on the old clients.
+func (s *XrayService) ApplyTrafficMaintenance(needRestart, clientsDisabled bool) {
+	if clientsDisabled {
+		s.ApplyPendingDepletionRestart()
+	}
+	if needRestart {
+		s.SetToNeedRestartFrom(XrayOriginTrafficAccounting)
 	}
 }
 
@@ -209,7 +239,9 @@ func (s *XrayService) dropDepletedSessionsContext(ctx context.Context, emails []
 			maintain = true
 		}
 		if maintain {
-			if _, _, err := s.inboundService.AddTrafficContext(opCtx, nil, nil); err != nil {
+			needRestart, _, err := s.inboundService.AddTrafficContext(opCtx, nil, nil)
+			s.ApplyTrafficMaintenance(needRestart, false)
+			if err != nil {
 				if requireInactive || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 					return err
 				}

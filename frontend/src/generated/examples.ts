@@ -51,6 +51,8 @@ export const EXAMPLES: Record<string, unknown> = {
     "outboundDownThreshold": 1,
     "pageSize": 0,
     "panelOutbound": "",
+    "postgresAutoMaintenanceEnabled": null,
+    "postgresAutoMaintenanceTime": null,
     "publicIpRefreshMinutes": 0,
     "publicIpv4Override": "",
     "publicIpv6Detect": false,
@@ -150,6 +152,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "subJsonAlwaysArray": false,
     "subJsonAutoDetect": false,
     "subJsonDns": "",
+    "subJsonDomainStrategy": "",
     "subJsonEnable": false,
     "subJsonFinalMask": "",
     "subJsonMux": "",
@@ -160,7 +163,11 @@ export const EXAMPLES: Record<string, unknown> = {
     "subJsonURI": "",
     "subJsonUserAgentRegex": "",
     "subKeyFile": "",
+    "subLeakAlertEnable": null,
+    "subLeakAlertMaxIPs": 2,
+    "subLeakAlertWindowHours": 1,
     "subListen": "",
+    "subPageEnable": null,
     "subPath": "",
     "subPort": 1,
     "subProfileMode": "",
@@ -270,6 +277,9 @@ export const EXAMPLES: Record<string, unknown> = {
     "outboundDownThreshold": 1,
     "pageSize": 0,
     "panelOutbound": "",
+    "postgresAutoMaintenanceEnabled": null,
+    "postgresAutoMaintenanceStatus": "disabled",
+    "postgresAutoMaintenanceTime": null,
     "publicIpRefreshMinutes": 0,
     "publicIpv4Override": "",
     "publicIpv6Detect": false,
@@ -369,6 +379,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "subJsonAlwaysArray": false,
     "subJsonAutoDetect": false,
     "subJsonDns": "",
+    "subJsonDomainStrategy": "",
     "subJsonEnable": false,
     "subJsonFinalMask": "",
     "subJsonMux": "",
@@ -379,7 +390,11 @@ export const EXAMPLES: Record<string, unknown> = {
     "subJsonURI": "",
     "subJsonUserAgentRegex": "",
     "subKeyFile": "",
+    "subLeakAlertEnable": null,
+    "subLeakAlertMaxIPs": 2,
+    "subLeakAlertWindowHours": 1,
     "subListen": "",
+    "subPageEnable": null,
     "subPath": "",
     "subPort": 1,
     "subProfileMode": "",
@@ -1375,6 +1390,11 @@ export const EXAMPLES: Record<string, unknown> = {
     "masterId": 0,
     "path": ""
   },
+  "InboundSummaryFallbackDefaults": {
+    "alpn": "",
+    "name": "",
+    "path": ""
+  },
   "InboundSummaryRow": {
     "counts": {
       "active": 0,
@@ -1387,9 +1407,11 @@ export const EXAMPLES: Record<string, unknown> = {
     "enable": false,
     "excludeFromSub": false,
     "expiryTime": 0,
+    "fallbackDefaults": null,
     "fallbackParent": null,
     "id": 1,
     "lastTrafficResetTime": 0,
+    "legacyFallbackMasterId": 0,
     "listen": "",
     "network": "",
     "nextRefreshAt": 0,
@@ -1583,6 +1605,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "xrayVersion": "25.10.31"
   },
   "NodeClientTraffic": {
+    "counterEpoch": 1,
     "down": 2097152,
     "email": "user1",
     "enable": true,
@@ -1608,6 +1631,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "onlineCount": 20
   },
   "NodeInboundTraffic": {
+    "counterEpoch": 1,
     "down": 0,
     "id": 1,
     "up": 0
@@ -1634,7 +1658,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "apiToken": null,
     "basePath": "",
     "clearApiToken": false,
-    "enable": false,
+    "enable": true,
     "id": 0,
     "inboundSyncMode": "all",
     "inboundTags": [
@@ -1685,9 +1709,62 @@ export const EXAMPLES: Record<string, unknown> = {
       null
     ]
   },
+  "NodePendingDeleteItem": {
+    "bindingStage": "unbound",
+    "email": "alice@example.test",
+    "lastAttemptAt": 1700000060000,
+    "nextRetryAfterAt": 1700000360000,
+    "queuedAt": 1700000000000,
+    "reason": "receiver_identity_mismatch"
+  },
+  "NodePendingDeleteReasonCounts": {
+    "boundPeerRequired": 0,
+    "ordinary": 0,
+    "originalIdentityUnavailable": 1,
+    "other": 0,
+    "receiverIdentityMismatch": 2
+  },
+  "NodePendingDeletesPage": {
+    "hasMore": false,
+    "items": [
+      {
+        "bindingStage": "unbound",
+        "email": "alice@example.test",
+        "lastAttemptAt": 1700000060000,
+        "nextRetryAfterAt": 1700000360000,
+        "queuedAt": 1700000000000,
+        "reason": "receiver_identity_mismatch"
+      }
+    ],
+    "nextCursor": "alice@example.test",
+    "nodeId": 2,
+    "summary": null
+  },
+  "NodePendingDeletesRequest": {
+    "afterEmail": "alice@example.test",
+    "includeSummary": true,
+    "limit": 50
+  },
+  "NodePendingDeletesSummary": {
+    "countsByReason": {
+      "boundPeerRequired": 0,
+      "ordinary": 0,
+      "originalIdentityUnavailable": 1,
+      "other": 0,
+      "receiverIdentityMismatch": 2
+    },
+    "nextRetryAfterAt": 1700000300000,
+    "oldestQueuedAt": 1700000000000,
+    "quarantined": 3,
+    "totalPending": 3
+  },
   "NodeSnapshotAttachment": {
     "email": "user1",
     "inboundId": 1
+  },
+  "NodeSnapshotInboundRef": {
+    "id": 1,
+    "token": "0000000000000000000000000000000000000000000000000000000000000001"
   },
   "NodeSnapshotStructure": {
     "attachments": [
@@ -1696,9 +1773,13 @@ export const EXAMPLES: Record<string, unknown> = {
         "inboundId": 1
       }
     ],
-    "inbounds": [
-      null
-    ]
+    "inboundRefs": [
+      {
+        "id": 1,
+        "token": "0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    ],
+    "inbounds": null
   },
   "NodeTelemetry": {
     "cpuPct": 12.5,
@@ -1723,6 +1804,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "activeInboundTree": {},
     "clients": [
       {
+        "counterEpoch": 1,
         "down": 2097152,
         "email": "user1",
         "enable": true,
@@ -1739,8 +1821,10 @@ export const EXAMPLES: Record<string, unknown> = {
         "up": 1048576
       }
     ],
+    "configSequence": 42,
     "inboundTraffic": [
       {
+        "counterEpoch": 1,
         "down": 0,
         "id": 1,
         "up": 0
@@ -1951,6 +2035,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "RemoteInboundOption": {
     "id": 7,
     "listen": "127.0.0.1",
+    "originNodeGuid": "node-guid",
     "port": 443,
     "protocol": "vless",
     "remark": "VLESS-443",
@@ -2059,10 +2144,20 @@ export const EXAMPLES: Record<string, unknown> = {
       3
     ],
     "memberWeights": {},
+    "observatory": {
+      "destination": "https://www.gstatic.com/generate_204",
+      "interval": "2m",
+      "sampling": 3
+    },
     "remark": "auto-fastest",
     "sortOrder": 1,
     "strategy": "random",
     "updatedAt": 1710000000000
+  },
+  "SubBalancerObservatory": {
+    "destination": "https://www.gstatic.com/generate_204",
+    "interval": "2m",
+    "sampling": 3
   },
   "SubBalancerProblem": {
     "code": "unknown_inbound",
@@ -2081,6 +2176,11 @@ export const EXAMPLES: Record<string, unknown> = {
       3
     ],
     "memberWeights": {},
+    "observatory": {
+      "destination": "https://www.gstatic.com/generate_204",
+      "interval": "2m",
+      "sampling": 3
+    },
     "problems": [
       {
         "code": "unknown_inbound",
@@ -2144,5 +2244,8 @@ export const EXAMPLES: Record<string, unknown> = {
     "preSharedKey": "",
     "privateKey": "",
     "publicKey": ""
+  },
+  "subscriptionPayload": {
+    "content": "c3Vic2NyaXB0aW9u"
   }
 };

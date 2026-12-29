@@ -24,6 +24,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/crypto/nodetoken"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/mhsanaei/3x-ui/v3/internal/pgmaintenance"
 	"github.com/mhsanaei/3x-ui/v3/internal/sub"
 	"github.com/mhsanaei/3x-ui/v3/internal/tunnelmonitor"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/sys"
@@ -32,6 +33,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service/panel"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service/tgbot"
+	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 
 	"github.com/joho/godotenv"
 	"github.com/op/go-logging"
@@ -93,6 +95,7 @@ func runWebServer() {
 	default:
 		log.Fatalf("Unknown log level: %v", config.GetLogLevel())
 	}
+	xray.RegisterLibraryLogHandler()
 
 	_ = godotenv.Load()
 
@@ -114,7 +117,7 @@ func runWebServer() {
 	}
 
 	var username, password string
-	lease, err := openPanelDatabase(func(db *gorm.DB) error {
+	lease, err := openPanelDatabaseForStartup(func(db *gorm.DB) error {
 		if err := recoverPendingPostgresRestore(db); err != nil {
 			return fmt.Errorf("finish PostgreSQL restore: %w", err)
 		}
@@ -407,14 +410,15 @@ func encryptNodeTokens() {
 }
 
 // updateSetting updates various panel settings including port, credentials, base path, listen IP, and two-factor authentication.
-func updateSetting(port int, username string, password string, webBasePath string, listenIP string, resetTwoFactor bool) error {
+func updateSetting(port int, username string, password string, webBasePath string, listenIP string, listenIPSet bool, resetTwoFactor bool) error {
 	settingService := service.SettingService{}
 	userService := panel.UserService{}
 
+	var portErr error
 	if port > 0 {
-		err := settingService.SetPort(port)
-		if err != nil {
-			fmt.Println("Failed to set port:", err)
+		portErr = settingService.SetPort(port)
+		if portErr != nil {
+			fmt.Println("Failed to set port:", portErr)
 		} else {
 			fmt.Printf("Port set successfully: %v\n", port)
 		}
@@ -449,16 +453,27 @@ func updateSetting(port int, username string, password string, webBasePath strin
 		}
 	}
 
-	if listenIP != "" {
-		err := settingService.SetListen(listenIP)
-		if err != nil {
-			fmt.Println("Failed to set listen IP:", err)
-		} else {
-			fmt.Printf("listen %v set successfully\n", listenIP)
+	if listenIPSet {
+		if err := settingService.SetListen(listenIP); err != nil {
+			return fmt.Errorf("failed to set listen IP: %w", err)
 		}
+		// x-ui.sh and install.sh match this exact line; keep its format.
+		fmt.Printf("listen %v set successfully\n", listenIP)
 	}
 
+	// The other options above still apply; the refused port makes the command exit nonzero.
+	if portErr != nil {
+		return fmt.Errorf("failed to set port: %w", portErr)
+	}
 	return nil
+}
+
+// flagPassed reports whether name was given on the command line, so an explicit
+// empty value (-listenIP "") can clear a setting instead of reading as "not given".
+func flagPassed(fs *flag.FlagSet, name string) bool {
+	passed := false
+	fs.Visit(func(f *flag.Flag) { passed = passed || f.Name == name })
+	return passed
 }
 
 // updateCert updates the SSL certificate files for the panel.
@@ -616,7 +631,9 @@ func loadServiceEnvFile() {
 // main is the entry point of the 3x-ui application.
 // It parses command-line arguments to run the web server, migrate database, or update settings.
 func main() {
-	loadServiceEnvFile()
+	if len(os.Args) < 2 || !strings.HasPrefix(os.Args[1], "pg-maint") {
+		loadServiceEnvFile()
+	}
 
 	if len(os.Args) < 2 {
 		runWebServer()
@@ -653,6 +670,7 @@ func main() {
 	var tgbotchatid string
 	var enabletgbot bool
 	var tgbotRuntime string
+	var enablePgMaint bool
 	var reset bool
 	var show bool
 	var getCert bool
@@ -679,6 +697,7 @@ func main() {
 	settingCmd.StringVar(&tgbotRuntime, "tgbotRuntime", "", "Set cron time for Telegram bot notifications")
 	settingCmd.StringVar(&tgbotchatid, "tgbotchatid", "", "Set chat ID for Telegram bot notifications")
 	settingCmd.BoolVar(&enabletgbot, "enabletgbot", false, "Enable notifications via Telegram bot")
+	settingCmd.BoolVar(&enablePgMaint, "enablePostgresAutoMaintenance", false, "Enable automatic PostgreSQL clients maintenance (preserves schedule and other settings)")
 
 	oldUsage := flag.Usage
 	flag.Usage = func() {
@@ -706,6 +725,18 @@ func main() {
 		migrateDb()
 	case "encrypt-tokens":
 		encryptNodeTokens()
+	case "pg-maint":
+		runPostgresMaintenance()
+	case "pg-maint-enroll":
+		enrollPostgresMaintenance(os.Args[2:])
+	case "pg-maint-recover":
+		recoverPostgresMaintenance()
+	case "pg-maint-setup":
+		runPostgresMaintenanceSetup(os.Args[2:])
+	case "pg-maint-admin":
+		runPostgresMaintenanceAdmin(os.Args[2:])
+	case "pg-maint-status":
+		runPostgresMaintenanceStatus(os.Args[2:])
 	case "migrate-db":
 		if err := migrateDbCmd.Parse(os.Args[2:]); err != nil {
 			fmt.Println(err)
@@ -751,12 +782,17 @@ func main() {
 		if rest := settingCmd.Args(); len(rest) > 0 {
 			fmt.Printf("warning: ignored %q and any flags after it; put flags before positional arguments\n", strings.Join(rest, " "))
 		}
+		if enablePgMaint {
+			runPostgresMaintenanceSetup([]string{"--phase=enable"})
+			return
+		}
+
 		err = withCLIWorkingDatabase(func() error {
 			if reset {
 				if err := resetSetting(); err != nil {
 					return err
 				}
-			} else if err := updateSetting(port, username, password, webBasePath, listenIP, resetTwoFactor); err != nil {
+			} else if err := updateSetting(port, username, password, webBasePath, listenIP, flagPassed(settingCmd, "listenIP"), resetTwoFactor); err != nil {
 				return err
 			}
 			if webCertFile != "" || webKeyFile != "" {
@@ -780,6 +816,7 @@ func main() {
 			if enabletgbot {
 				updateTgbotEnableSts(enabletgbot)
 			}
+
 			return nil
 		})
 		if err != nil {
@@ -811,6 +848,46 @@ func main() {
 	}
 }
 
+func runPostgresMaintenance() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	state, err := pgmaintenance.NewRunner().Run(ctx)
+	if err != nil {
+		log.Printf("postgres maintenance: outcome=%s reason=%s error=%s", state.Outcome, state.Reason, pgmaintenance.SanitizeError(err))
+		os.Exit(1)
+	}
+	switch state.Outcome {
+	case pgmaintenance.OutcomeNotDue, pgmaintenance.OutcomeDisabled, pgmaintenance.OutcomeNotConfigured,
+		pgmaintenance.OutcomeUnsupported, pgmaintenance.OutcomeCompletedVerified, pgmaintenance.OutcomeReady:
+		return
+	}
+	log.Printf("postgres maintenance: outcome=%s reason=%s", state.Outcome, state.Reason)
+	switch state.Outcome {
+	case pgmaintenance.OutcomePreflightFailed, pgmaintenance.OutcomeFailedCleanupVerified, pgmaintenance.OutcomeRecoveryRequired:
+		os.Exit(1)
+	}
+}
+
+func enrollPostgresMaintenance(args []string) {
+	runPostgresMaintenanceEnroll(args)
+}
+
+func recoverPostgresMaintenance() {
+	cfg, err := pgmaintenance.LoadRunnerConfig()
+	if err != nil {
+		log.Printf("postgres maintenance recover: %s", pgmaintenance.SanitizeError(err))
+		os.Exit(1)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	state, err := pgmaintenance.Recover(ctx, cfg)
+	if err != nil {
+		log.Printf("postgres maintenance recover: %s", pgmaintenance.SanitizeError(err))
+		os.Exit(1)
+	}
+	log.Printf("postgres maintenance recovered: outcome=%s reason=%s", state.Outcome, state.Reason)
+}
+
 func commandHelp() string {
 	return `
 Commands:
@@ -818,6 +895,13 @@ Commands:
     migrate        migrate from other/old x-ui
     migrate-db     SQLite <-> .dump (--dump/--restore) or copy into PostgreSQL (--dsn)
     encrypt-tokens encrypt node bearer tokens with the configured active key
+    pg-maint       run one bounded PostgreSQL clients maintenance check (systemd timer)
+    pg-maint-enroll
+                   verify host prerequisites and write protected runner enrollment
+    pg-maint-recover
+                   verify cleanup and clear Recovery required state explicitly
+    pg-maint-status
+                   report host PostgreSQL maintenance setup and readiness status
     setting        set settings
     install-awg-kernel
                    build and install the AmneziaWG kernel module (required for

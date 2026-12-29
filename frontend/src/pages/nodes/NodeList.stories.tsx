@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
+import i18next from 'i18next';
+import ruRU from '../../../../internal/web/translation/ru-RU.json';
 import { ConfigProvider } from 'antd';
 import { useState } from 'react';
 import type { NodeRecord } from '@/schemas/node';
@@ -16,12 +18,16 @@ const counts = {
 };
 const noop = () => {};
 
-function chooseStatusFilter(doc: Document, label: string) {
+// Waits the list out: antd leaves its listbox unnamed, so a scan during the closing animation fails.
+async function chooseStatusFilter(doc: Document, label: string) {
   const option = Array.from(doc.querySelectorAll('.ant-select-item-option')).find(
     (item) => !item.closest('.ant-select-dropdown-hidden') && item.textContent?.trim() === label,
   );
   if (!option) throw new Error(`status filter option not found: ${label}`);
   fireEvent.click(option);
+  await waitFor(() =>
+    expect(doc.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toBeNull(),
+  );
 }
 
 function Fixture({ rtl, heldBack }: { rtl?: boolean; heldBack?: boolean }) {
@@ -33,10 +39,12 @@ function Fixture({ rtl, heldBack }: { rtl?: boolean; heldBack?: boolean }) {
       name: 'Finland edge',
       status: 'online',
       enable: true,
+      configDirty: false,
+      xrayState: 'running',
       xrayVersion: '26.1.1',
       panelVersion: '3.12.0',
       latencyMs: 42,
-      lastHeartbeat: Math.floor(now / 1000) - 2,
+      lastHeartbeat: Math.floor(now / 1000) - 125,
       scheme: 'https',
       address: '2001:db8::3',
       port: 2053,
@@ -74,7 +82,14 @@ function Fixture({ rtl, heldBack }: { rtl?: boolean; heldBack?: boolean }) {
       scheme: 'https',
       address: 'frankfurt-with-a-very-long-hostname.example.test',
       port: 443,
-      telemetry: { sampledAt: now, cpuPct: 40, logicalCores: 4, tcpCount: 4, load1: 0.75 },
+      telemetry: {
+        sampledAt: now,
+        cpuPct: 40,
+        logicalCores: 4,
+        tcpCount: 4,
+        load1: 0.75,
+        uptimeSecs: 1,
+      },
     },
     {
       id: 3,
@@ -100,7 +115,7 @@ function Fixture({ rtl, heldBack }: { rtl?: boolean; heldBack?: boolean }) {
           nodes={nodes}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
-          latestVersion="3.13.0"
+          latestVersions={{ stable: '3.13.0' }}
           onAdd={noop}
           onMtls={noop}
           onEdit={noop}
@@ -126,43 +141,45 @@ export const Desktop: Story = {
     await expect(canvas.getByText('7,100')).toBeVisible();
     await expect(canvas.getByRole('img', { name: '210 Online' })).toBeVisible();
     const standby = canvas.getByRole('row', { name: /Standby/ });
-    await expect(within(standby).getByText('Config sync paused')).toBeVisible();
-    await expect(within(standby).queryByText('Config sync pending')).toBeNull();
-    const configStatus = within(standby).getByRole('img', {
-      name: 'Config sync paused',
-      description: 'Configuration is waiting to sync.',
+    await expect(canvas.queryByRole('columnheader', { name: 'Configuration' })).toBeNull();
+    await expect(within(standby).queryByText('Config sync paused')).toBeNull();
+    const statusButton = within(standby).getByRole('button', {
+      name: 'Disabled',
+      description: /Config sync paused.*Configuration is waiting to sync/,
     });
-    configStatus.focus();
+    statusButton.focus();
     await userEvent.tab({ shift: true });
     await userEvent.tab();
-    await expect(configStatus).toHaveFocus();
-    await expect(
-      await within(canvasElement.ownerDocument.body).findByRole('tooltip'),
-    ).toHaveTextContent('Configuration is waiting to sync.');
-    await expect(
-      within(standby).getByRole('img', {
-        name: 'Config sync paused',
-        description: 'Configuration is waiting to sync.',
-      }),
-    ).toBe(configStatus);
-    configStatus.blur();
+    await expect(statusButton).toHaveFocus();
+    const pausedTooltip = await within(canvasElement.ownerDocument.body).findByRole('tooltip', {
+      name: /Config sync paused/,
+    });
+    await expect(pausedTooltip).toHaveTextContent('Configuration is waiting to sync.');
+    await expect(pausedTooltip).not.toHaveTextContent('Config sync pending');
+    await expect(statusButton).toHaveAccessibleDescription(/Config sync paused/);
+    statusButton.blur();
     const edge = canvas.getByRole('row', { name: /Finland edge/ });
     const link = within(edge).getByRole('link', { name: 'Open' });
     await expect(link).toHaveAttribute('href', 'https://[2001:db8::3]:2053/edge/');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     const status = within(edge).getByRole('button', { name: 'Online' });
-    // Focus only: a click races the hover/focus open against click-to-hide timing.
-    status.focus();
-    // The config tooltip may still be closing, and this one zooms in from opacity 0.
+    await userEvent.hover(status);
     const tooltip = await within(canvasElement.ownerDocument.body).findByRole('tooltip', {
       name: /42 ms/,
     });
     await waitFor(() => expect(within(tooltip).getByText('42 ms')).toBeVisible());
+    await expect(tooltip).toHaveTextContent('Xray Version · 26.1.1');
+    await expect(tooltip).toHaveTextContent('Xray · running');
+    await expect(tooltip).toHaveTextContent('Master sync clear');
+    await expect(tooltip).toHaveTextContent('No configuration is waiting for master sync.');
+    await userEvent.unhover(status);
     const input = canvas.getByRole('searchbox', { name: 'Search' });
     await userEvent.click(input);
+    // What the app leaves the list: the pinned sidebar, the content padding and a classic scrollbar.
+    const appChrome = 220 + 2 * 24 + 17;
     for (const viewport of [1280, 1440, 1664, 1920]) {
       const container = canvas.getByRole('region', { name: 'Nodes' });
-      container.style.width = `${viewport - 260}px`;
+      container.style.width = `${viewport - appChrome}px`;
       await expect(container.scrollWidth).toBeLessThanOrEqual(container.clientWidth + 1);
       const table = container.querySelector('.ant-table-content') as HTMLElement;
       if (viewport >= 1920) {
@@ -176,14 +193,17 @@ export const Desktop: Story = {
     narrow.style.width = '';
     const filter = canvas.getByRole('combobox', { name: 'Status' });
     fireEvent.mouseDown(filter);
-    chooseStatusFilter(canvasElement.ownerDocument, 'Disabled');
+    await chooseStatusFilter(canvasElement.ownerDocument, 'Disabled');
     await expect(canvas.getByRole('rowheader', { name: 'Standby' })).toBeVisible();
     await expect(canvas.queryByText('Finland edge')).toBeNull();
     await expect(
-      within(canvas.getByRole('row', { name: /Standby/ })).getByText('Config sync paused'),
+      within(canvas.getByRole('row', { name: /Standby/ })).getByRole('button', {
+        name: 'Disabled',
+        description: /Config sync paused/,
+      }),
     ).toBeVisible();
     fireEvent.mouseDown(filter);
-    chooseStatusFilter(canvasElement.ownerDocument, 'All statuses');
+    await chooseStatusFilter(canvasElement.ownerDocument, 'All statuses');
     await userEvent.type(input, 'Frankfurt');
     await expect(canvas.queryByText('Finland edge')).toBeNull();
     await expect(canvas.getByRole('rowheader', { name: 'Frankfurt' })).toBeVisible();
@@ -197,41 +217,80 @@ export const RTL: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     const standby = canvas.getByRole('row', { name: /Standby/ });
-    await expect(within(standby).getByText('Config sync paused')).toBeVisible();
-    await expect(within(standby).queryByText('Config sync pending')).toBeNull();
-    const configStatus = within(standby).getByRole('img', {
-      name: 'Config sync paused',
-      description: 'Configuration is waiting to sync.',
+    await expect(canvas.queryByRole('columnheader', { name: 'Configuration' })).toBeNull();
+    await expect(within(standby).queryByText('Config sync paused')).toBeNull();
+    const statusButton = within(standby).getByRole('button', {
+      name: 'Disabled',
+      description: /Config sync paused.*Configuration is waiting to sync/,
     });
-    await userEvent.click(configStatus);
-    await expect(
-      await within(canvasElement.ownerDocument.body).findByRole('tooltip'),
-    ).toHaveTextContent('Configuration is waiting to sync.');
-    await expect(
-      within(standby).getByRole('img', {
-        name: 'Config sync paused',
-        description: 'Configuration is waiting to sync.',
-      }),
-    ).toBe(configStatus);
+    await userEvent.click(statusButton);
+    const pausedTooltip = await within(canvasElement.ownerDocument.body).findByRole('tooltip', {
+      name: /Config sync paused/,
+    });
+    await expect(pausedTooltip).toHaveTextContent('Configuration is waiting to sync.');
+    await expect(pausedTooltip).not.toHaveTextContent('Config sync pending');
+    await expect(statusButton).toHaveAccessibleDescription(/Config sync paused/);
   },
 };
 
-// Side by side, the two tags pushed the last columns out of a 1920px page.
 export const HeldBackConfigWithPendingSync: Story = {
   args: { heldBack: true },
-  // antd's own warning-tag colours miss the contrast ratio, here as everywhere else.
-  parameters: { a11y: { config: { rules: [{ id: 'color-contrast', enabled: false }] } } },
-  play: async ({ canvasElement }) => {
-    const row = within(within(canvasElement).getByRole('row', { name: /Frankfurt/ }));
-    const report = row.getByRole('img', { name: 'Xray report' }).getBoundingClientRect();
-    const pending = row.getByText('Config sync pending').getBoundingClientRect();
-    await expect(pending.top).toBeGreaterThanOrEqual(report.bottom);
-    await expect(pending.left).toBe(report.left);
-    // On a phone card the status label must not run under the configuration tags.
-    const nodes = within(canvasElement).getByRole('region', { name: 'Nodes' });
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const row = within(canvas.getByRole('row', { name: /Frankfurt/ }));
+    const nodes = canvas.getByRole('region', { name: 'Nodes' });
+    const table = nodes.querySelector('.ant-table-content') as HTMLElement;
+    nodes.style.width = '1626px';
+    await expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth + 1);
     nodes.style.width = '330px';
-    const status = row.getByRole('button', { name: /Xray Error/ });
+    await expect(nodes.scrollWidth).toBeLessThanOrEqual(nodes.clientWidth + 1);
+    await expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth + 1);
+    await expect(canvas.queryByRole('columnheader', { name: 'Configuration' })).toBeNull();
+    await expect(row.queryByText('Xray report')).toBeNull();
+    await expect(row.queryByText('Config sync pending')).toBeNull();
+    const status = row.getByRole('button', { name: 'Online (Xray Error)' });
     await expect(status.scrollWidth).toBeLessThanOrEqual(status.parentElement!.clientWidth);
+    await userEvent.click(status);
+    const tooltip = await within(canvasElement.ownerDocument.body).findByRole('tooltip', {
+      name: /config refused: port 8443 is in use/,
+    });
+    await expect(tooltip).toHaveTextContent('Xray · running');
+    await expect(tooltip).not.toHaveTextContent('Xray Version');
+    await expect(tooltip).toHaveTextContent('Xray report');
+    await expect(tooltip).toHaveTextContent('Config sync pending');
+    await expect(tooltip).toHaveTextContent('Configuration is waiting to sync.');
+    nodes.style.width = '';
+  },
+};
+
+export const RussianDurations: Story = {
+  beforeEach: async () => {
+    const original = i18next.language;
+    i18next.addResourceBundle('ru-RU', 'translation', ruRU);
+    await i18next.changeLanguage('ru-RU');
+    return async () => {
+      await i18next.changeLanguage(original);
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const edge = within(canvas.getByRole('row', { name: /Finland edge/ }));
+    const frankfurt = within(canvas.getByRole('row', { name: /Frankfurt/ }));
+    await expect(edge.getByText(/^1\s*ч\s+23\s*мин$/)).toBeVisible();
+    await expect(frankfurt.getByText(/^1\s*с$/)).toBeVisible();
+    edge.getByRole('button', { name: i18next.t('pages.nodes.statusValues.online') }).focus();
+    const tooltip = await within(canvasElement.ownerDocument.body).findByRole('tooltip', {
+      name: /42 ms/,
+    });
+    await waitFor(() => expect(within(tooltip).getByText(/^2\s*мин$/)).toBeVisible());
+    await expect(tooltip).toHaveTextContent(i18next.t('pages.nodes.configState.masterSyncClear'));
+    await expect(tooltip).toHaveTextContent(
+      i18next.t('pages.nodes.configState.masterSyncClearTip'),
+    );
+    const nodes = canvas.getByRole('region', { name: i18next.t('menu.nodes') });
+    nodes.style.width = '1626px';
+    const table = nodes.querySelector('.ant-table-content') as HTMLElement;
+    await expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth + 1);
     nodes.style.width = '';
   },
 };

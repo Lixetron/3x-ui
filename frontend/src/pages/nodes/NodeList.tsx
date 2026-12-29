@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Checkbox,
+  ConfigProvider,
   Descriptions,
   Dropdown,
   Input,
@@ -14,7 +15,7 @@ import {
   Tag,
   Tooltip,
 } from 'antd';
-import type { BadgeProps } from 'antd';
+import type { BadgeProps, ThemeConfig } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   ApartmentOutlined,
@@ -41,20 +42,25 @@ import {
 } from '@ant-design/icons';
 
 import NodeHistoryModal from './NodeHistoryModal';
+import NodePendingDeletesModal from './NodePendingDeletesModal';
 import { NetworkSpeedValues } from './NodeNetworkSpeed';
 import { liveTelemetry, useTelemetryClock } from './fleetTelemetry';
 import { routingRefusalText } from './sharedRouting';
 import type { NodeTelemetry } from '@/generated/types';
 import { SizeFormatter } from '@/utils';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
-import { isPanelUpdateAvailable } from '@/lib/panel-version';
+import {
+  isNodePanelUpdateAvailable,
+  supportsExplicitUpdateChannel,
+  type ChannelLatestVersions,
+} from '@/lib/panel-version';
 import './NodeList.css';
 
 interface NodeListProps {
   nodes: NodeRecord[];
   nodesUpdatedAt?: number;
   loading?: boolean;
-  latestVersion?: string;
+  latestVersions?: ChannelLatestVersions;
   selectedIds: number[];
   onSelectionChange: (ids: number[]) => void;
   onAdd: () => void;
@@ -73,7 +79,7 @@ interface NodeListProps {
 const noRestarts: ReadonlySet<number> = new Set();
 
 function isUpdateEligible(n: NodeRecord): boolean {
-  return !!n.enable && n.status === 'online';
+  return !!n.enable && n.status === 'online' && supportsExplicitUpdateChannel(n.panelVersion);
 }
 
 // A node also serves clients on inbounds this panel does not sync; when it reports
@@ -117,18 +123,19 @@ function hasXrayProblem(status?: string, xrayState?: string, xrayError?: string)
 }
 
 // Frozen errors of a disabled row are excluded from problem display: heartbeat stops
-// probing it. Otherwise both errors join with " · "; icon color prefers the probe error.
+// probing it. The icon color prefers the probe error.
 function statusIssue(
   status: string | undefined,
   record: Pick<NodeRecord, 'xrayState' | 'xrayError' | 'lastError'>,
 ) {
-  if (status === 'disabled') return { tip: '', iconColor: 'var(--ant-color-warning)' };
+  if (status === 'disabled') return { errors: [], iconColor: 'var(--ant-color-warning)' };
   const xrayTip = hasXrayProblem(status, record.xrayState, record.xrayError)
     ? record.xrayError || ''
     : '';
-  const tip = [record.lastError, xrayTip].filter(Boolean).join(' · ');
+  const errors = [record.lastError?.trim(), xrayTip.trim()].filter(Boolean);
+  const distinctErrors = [...new Set(errors)];
   const iconColor = !record.lastError && xrayTip ? XRAY_ERROR_COLOR : 'var(--ant-color-warning)';
-  return { tip, iconColor };
+  return { errors: distinctErrors, iconColor };
 }
 
 function StatusDot({ status, xrayState, xrayError }: HealthProps) {
@@ -175,33 +182,36 @@ function formatPct(p?: number | null, available = true): string {
   return `${p.toFixed(1)}%`;
 }
 
-function formatUptime(secs?: number | null, available = true): string {
-  if (!available) return '—';
-  if (!secs) return '-';
-  const days = Math.floor(secs / 86400);
-  const hours = Math.floor((secs % 86400) / 3600);
-  if (days > 0) return `${days}d ${hours}h`;
-  const mins = Math.floor((secs % 3600) / 60);
-  if (hours > 0) return `${hours}h ${mins}m`;
-  return `${mins}m`;
-}
+// Keep the formatters (and the columns that use them) stable between heartbeats.
+function useNodeTimes() {
+  const { t, i18n } = useTranslation();
+  return useMemo(() => {
+    const unit = (unit: Intl.NumberFormatOptions['unit']) =>
+      new Intl.NumberFormat(i18n.language, { style: 'unit', unit, unitDisplay: 'narrow' }).format;
+    const day = unit('day');
+    const hour = unit('hour');
+    const minute = unit('minute');
+    const second = unit('second');
 
-// Stable per language: the columns memo depends on it, and a fresh function each
-// render rebuilt every column, re-rendering all rows on each heartbeat push.
-function useRelativeTime() {
-  const { t } = useTranslation();
-  return useMemo(
-    () => (unixSeconds?: number) => {
-      if (!unixSeconds) return t('pages.nodes.never');
-      const diffSec = Math.max(0, Math.floor(Date.now() / 1000 - unixSeconds));
-      if (diffSec < 5) return t('pages.nodes.justNow');
-      if (diffSec < 60) return `${diffSec}s`;
-      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
-      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
-      return `${Math.floor(diffSec / 86400)}d`;
-    },
-    [t],
-  );
+    function duration(secs: number, withRemainder: boolean): string {
+      const days = Math.floor(secs / 86400);
+      const hours = Math.floor(secs / 3600);
+      const mins = Math.floor(secs / 60);
+      if (days) return withRemainder ? `${day(days)} ${hour(hours % 24)}` : day(days);
+      if (hours) return withRemainder ? `${hour(hours)} ${minute(mins % 60)}` : hour(hours);
+      return mins ? minute(mins) : second(Math.floor(secs));
+    }
+
+    return {
+      formatUptime: (secs?: number | null) =>
+        secs == null || !Number.isFinite(secs) || secs < 0 ? '—' : duration(secs, true),
+      relativeTime: (unixSeconds?: number) => {
+        if (!unixSeconds) return t('pages.nodes.never');
+        const diffSec = Math.max(0, Math.floor(Date.now() / 1000 - unixSeconds));
+        return diffSec < 5 ? t('pages.nodes.justNow') : duration(diffSec, false);
+      },
+    };
+  }, [i18n.language, t]);
 }
 
 function OnlineTag({
@@ -288,68 +298,104 @@ function HealthStatus({
     NodeRecord,
     | 'status'
     | 'xrayState'
+    | 'xrayVersion'
     | 'xrayError'
     | 'transitive'
     | 'enable'
     | 'lastError'
     | 'lastHeartbeat'
     | 'latencyMs'
+    | 'configDirty'
   >;
   relativeTime: (ts?: number) => string;
 }) {
   const { t } = useTranslation();
   const status = effectiveStatus(node);
-  const { tip, iconColor } = statusIssue(status, node);
+  const { errors, iconColor } = statusIssue(status, node);
+  const descriptionId = useId();
+  const [tooltipOpen, setTooltipOpen] = useState(false);
+  const config = deriveConfigStatus(node);
+  const configTitle = t('pages.nodes.configState.title');
+  const configLabels = [t(config.labelKey)];
+  if (config.showSimultaneousPending) configLabels.push(t('pages.nodes.configSyncPending'));
+  const configDetails = config.details.map((detail) =>
+    detail.kind === 'reason' ? detail.value : `${t(detail.key)}${detail.suffix ?? ''}`,
+  );
+  const reportReason = config.details.find((detail) => detail.kind === 'reason')?.value;
+  const connectionError = errors.filter((error) => error !== reportReason).join(' · ');
+
   return (
-    <Tooltip
-      trigger={['hover', 'focus', 'click']}
-      title={
-        <div className="node-status-tooltip">
-          <h3>{t('pages.nodes.fleet.connectionDetails')}</h3>
-          {!node.transitive && (
-            <dl>
+    <>
+      <span id={descriptionId} hidden>
+        {[connectionError, configTitle, ...configLabels, ...configDetails]
+          .filter(Boolean)
+          .join(' ')}
+      </span>
+      <Tooltip
+        id={`${descriptionId}-tooltip`}
+        open={tooltipOpen}
+        onOpenChange={setTooltipOpen}
+        trigger={['hover', 'focus', 'click']}
+        title={
+          <div className="node-status-tooltip">
+            <h3>{t('pages.nodes.fleet.connectionDetails')}</h3>
+            {!node.transitive && (
+              <dl>
+                <div>
+                  <dt>{t('pages.nodes.latency')}</dt>
+                  <dd>{node.latencyMs ? node.latencyMs + ' ms' : '—'}</dd>
+                </div>
+                <div>
+                  <dt>{t('pages.nodes.lastHeartbeat')}</dt>
+                  <dd>{relativeTime(node.lastHeartbeat)}</dd>
+                </div>
+              </dl>
+            )}
+            {status === 'online' && node.xrayVersion && (
               <div>
-                <dt>{t('pages.nodes.latency')}</dt>
-                <dd>{node.latencyMs ? node.latencyMs + ' ms' : '—'}</dd>
+                {t('pages.nodes.xrayVersion')} · {node.xrayVersion}
               </div>
+            )}
+            {status === 'online' && node.xrayState && (
               <div>
-                <dt>{t('pages.nodes.lastHeartbeat')}</dt>
-                <dd>{relativeTime(node.lastHeartbeat)}</dd>
+                {t('pages.index.xrayStatus')} · {node.xrayState}
               </div>
-            </dl>
-          )}
-          {status === 'online' && node.xrayState && (
-            <div>
-              {t('pages.nodes.xrayVersion')} · {node.xrayState}
+            )}
+            {connectionError && <div>{connectionError}</div>}
+            <div className="node-status-configuration">
+              <h4>{configTitle}</h4>
+              {configLabels.map((label) => (
+                <div key={label}>{label}</div>
+              ))}
+              {configDetails.map((detail) => (
+                <div key={detail}>{detail}</div>
+              ))}
             </div>
-          )}
-          {tip && <div>{tip}</div>}
-        </div>
-      }
-    >
-      <button
-        type="button"
-        className={
-          'node-status-button' +
-          (status === 'online' && !hasXrayProblem(status, node.xrayState, node.xrayError)
-            ? ' node-status-healthy'
-            : '')
-        }
-        data-status={status}
-        aria-label={
-          status === 'online' && !hasXrayProblem(status, node.xrayState, node.xrayError)
-            ? t('pages.nodes.statusValues.online')
-            : undefined
+          </div>
         }
       >
-        <StatusText node={node} />
-        {tip ? (
-          <ExclamationCircleOutlined style={{ color: iconColor }} aria-label={tip} />
-        ) : (
-          <InfoCircleOutlined className="node-status-info" aria-hidden />
-        )}
-      </button>
-    </Tooltip>
+        <button
+          type="button"
+          className={
+            'node-status-button' +
+            (status === 'online' && !hasXrayProblem(status, node.xrayState, node.xrayError)
+              ? ' node-status-healthy'
+              : '')
+          }
+          data-status={status}
+          aria-describedby={tooltipOpen ? undefined : descriptionId}
+        >
+          <StatusText node={node} />
+          {errors.length > 0 ? (
+            <ExclamationCircleOutlined style={{ color: iconColor }} aria-hidden />
+          ) : config.syncAttention ? (
+            <ClockCircleOutlined className="node-status-sync" aria-hidden />
+          ) : (
+            <InfoCircleOutlined className="node-status-info" aria-hidden />
+          )}
+        </button>
+      </Tooltip>
+    </>
   );
 }
 
@@ -364,9 +410,9 @@ type ConfigStatusDetail =
 
 interface ConfigStatusDerivation {
   labelKey: string;
-  color: string | undefined;
   details: ConfigStatusDetail[];
-  showSimultaneousPendingTag: boolean;
+  syncAttention?: boolean;
+  showSimultaneousPending?: boolean;
 }
 
 // One derivation feeds every render fact; paused/report outrank pending.
@@ -392,9 +438,8 @@ function deriveConfigStatus(node: ConfigStatusFields): ConfigStatusDerivation {
   if (!node.transitive && node.enable === false && node.configDirty) {
     return {
       labelKey: 'pages.nodes.configSyncPaused',
-      color: undefined,
+      syncAttention: true,
       details: [{ kind: 'key', key: 'pages.nodes.configState.pendingTip' }],
-      showSimultaneousPendingTag: false,
     };
   }
   if (hasReport) {
@@ -406,107 +451,50 @@ function deriveConfigStatus(node: ConfigStatusFields): ConfigStatusDerivation {
     }
     return {
       labelKey: 'pages.nodes.configState.xrayReport',
-      color: 'error',
       details,
-      showSimultaneousPendingTag: !node.transitive && node.enable !== false && !!node.configDirty,
+      showSimultaneousPending: !node.transitive && node.enable !== false && !!node.configDirty,
     };
   }
   if (!node.transitive && node.configDirty) {
     return {
       labelKey: 'pages.nodes.configSyncPending',
-      color: 'warning',
+      syncAttention: true,
       details: [{ kind: 'key', key: 'pages.nodes.configState.pendingTip' }],
-      showSimultaneousPendingTag: false,
     };
   }
   if (status !== 'online') {
     return {
       labelKey: unknown,
-      color: undefined,
       details: [{ kind: 'key', key: notOnlineTipKey }],
-      showSimultaneousPendingTag: false,
     };
   }
   if (xs === 'stop') {
     return {
       labelKey: unknown,
-      color: undefined,
       details: [stoppedDetail],
-      showSimultaneousPendingTag: false,
     };
   }
   if (node.transitive) {
     return {
       labelKey: unknown,
-      color: undefined,
       details: [{ kind: 'key', key: 'pages.nodes.configState.subNodeTip' }],
-      showSimultaneousPendingTag: false,
     };
   }
   if (node.configDirty === false) {
     return {
       labelKey: 'pages.nodes.configState.masterSyncClear',
-      color: undefined,
       details: [{ kind: 'key', key: 'pages.nodes.configState.masterSyncClearTip' }],
-      showSimultaneousPendingTag: false,
     };
   }
   return {
     labelKey: unknown,
-    color: undefined,
     details: [
       {
         kind: 'key',
         key: xs ? 'pages.nodes.configState.noSyncStateTip' : 'pages.nodes.configState.noStateTip',
       },
     ],
-    showSimultaneousPendingTag: false,
   };
-}
-
-function ConfigStatus({ node }: { node: ConfigStatusFields }) {
-  const { t } = useTranslation();
-  const descriptionId = useId();
-  const [tooltipOpen, setTooltipOpen] = useState(false);
-  const derivation = deriveConfigStatus(node);
-  const label = t(derivation.labelKey);
-  const details = derivation.details.map((detail) =>
-    detail.kind === 'reason' ? detail.value : `${t(detail.key)}${detail.suffix ?? ''}`,
-  );
-
-  return (
-    <div className="node-config-status">
-      <span id={descriptionId} hidden>
-        {details.join(' ')}
-      </span>
-      <Tooltip
-        id={`${descriptionId}-tooltip`}
-        trigger={['hover', 'focus', 'click']}
-        open={tooltipOpen}
-        onOpenChange={setTooltipOpen}
-        title={
-          <div>
-            {details.map((detail) => (
-              <div key={detail}>{detail}</div>
-            ))}
-          </div>
-        }
-      >
-        <Tag
-          color={derivation.color}
-          tabIndex={0}
-          role="img"
-          aria-label={label}
-          aria-describedby={tooltipOpen ? undefined : descriptionId}
-        >
-          {label}
-        </Tag>
-      </Tooltip>
-      {derivation.showSimultaneousPendingTag && (
-        <Tag color="warning">{t('pages.nodes.configSyncPending')}</Tag>
-      )}
-    </div>
-  );
 }
 
 function CpuCell({ sample }: { sample?: NodeTelemetry }) {
@@ -644,6 +632,9 @@ function RowAction({
 
 const canSelect = (row: NodeRow) => !row.node.transitive && isUpdateEligible(row.node);
 
+// Keep content-sized columns compact beside the pinned sidebar across platform fonts.
+const NODE_TABLE_THEME: ThemeConfig = { components: { Table: { cellPaddingInlineSM: 6 } } };
+
 const managedNode = (row: NodeRow) => (row.node.transitive ? undefined : row.node);
 
 // The stacked narrow layout prints each cell's column title from this attribute.
@@ -653,7 +644,7 @@ export default function NodeList({
   nodes,
   nodesUpdatedAt,
   loading = false,
-  latestVersion = '',
+  latestVersions,
   selectedIds,
   onSelectionChange,
   onAdd,
@@ -669,10 +660,11 @@ export default function NodeList({
   restartingIds = noRestarts,
 }: NodeListProps) {
   const { t, i18n } = useTranslation();
-  const relativeTime = useRelativeTime();
+  const { formatUptime, relativeTime } = useNodeTimes();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [historyId, setHistoryId] = useState<number>();
+  const [pendingDeletesId, setPendingDeletesId] = useState<number>();
   const [showAddress, setShowAddress] = useState(false);
   const hasNodes = nodes.length > 0;
   const samples = useMemo(() => nodes.map((node) => node.telemetry), [nodes]);
@@ -689,7 +681,8 @@ export default function NodeList({
     const visible = all.filter(
       ({ node }) =>
         (filter === 'all' ||
-          (node.enable === false ? 'disabled' : (node.status ?? 'unknown')) === filter) &&
+          (filter === 'disabled' && node.enable === false) ||
+          (effectiveStatus(node) ?? 'unknown') === filter) &&
         (!word ||
           [node.name, node.remark, ...(showAddress ? [node.address] : [])].some((value) =>
             value?.toLocaleLowerCase().includes(word),
@@ -775,7 +768,13 @@ export default function NodeList({
                   onClick={() => onProbe(managed)}
                 />
                 <RowAction
-                  label={t('pages.nodes.updatePanel')}
+                  label={
+                    managed.enable &&
+                    managed.status === 'online' &&
+                    !supportsExplicitUpdateChannel(managed.panelVersion)
+                      ? t('pages.nodes.updateUnsupportedVersion')
+                      : t('pages.nodes.updatePanel')
+                  }
                   icon={<CloudDownloadOutlined aria-hidden />}
                   disabled={!isUpdateEligible(managed)}
                   onClick={() => onUpdateNode(managed)}
@@ -788,16 +787,25 @@ export default function NodeList({
                 <Dropdown
                   trigger={['click']}
                   menu={{
-                    items: (['xray', 'panel'] as const).map((target) => ({
-                      key: target,
-                      label:
-                        target === 'xray'
-                          ? t('pages.nodes.restartXray')
-                          : t('pages.nodes.restartPanel'),
-                      icon: <ReloadOutlined aria-hidden />,
-                      disabled: !managed.enable || restartingIds.has(managed.id),
-                      onClick: () => onRestart(managed, target),
-                    })),
+                    items: [
+                      ...(['xray', 'panel'] as const).map((target) => ({
+                        key: target,
+                        label:
+                          target === 'xray'
+                            ? t('pages.nodes.restartXray')
+                            : t('pages.nodes.restartPanel'),
+                        icon: <ReloadOutlined aria-hidden />,
+                        disabled: !managed.enable || restartingIds.has(managed.id),
+                        onClick: () => onRestart(managed, target),
+                      })),
+                      { type: 'divider' as const },
+                      {
+                        key: 'pendingDeletes',
+                        label: t('pages.nodes.pendingDeletes.menuItem'),
+                        icon: <ExclamationCircleOutlined aria-hidden />,
+                        onClick: () => setPendingDeletesId(managed.id),
+                      },
+                    ],
                   }}
                 >
                   <Button
@@ -915,12 +923,6 @@ export default function NodeList({
         render: (_value, row) => <HealthStatus node={row.node} relativeTime={relativeTime} />,
       },
       {
-        key: 'config',
-        title: t('pages.nodes.configState.title'),
-        onCell: labelled(t('pages.nodes.configState.title')),
-        render: (_value, row) => <ConfigStatus node={row.node} />,
-      },
-      {
         key: 'cpu',
         title: t('pages.nodes.cpu'),
         onCell: labelled(t('pages.nodes.cpu')),
@@ -983,7 +985,7 @@ export default function NodeList({
               <bdi>{row.node.panelVersion || '—'}</bdi>
               {managed &&
                 isUpdateEligible(managed) &&
-                isPanelUpdateAvailable(latestVersion, managed.panelVersion || '') && (
+                isNodePanelUpdateAvailable(latestVersions, managed.panelVersion) && (
                   <RowAction
                     label={t('pages.nodes.updateAvailable')}
                     icon={<CloudDownloadOutlined aria-hidden />}
@@ -998,9 +1000,7 @@ export default function NodeList({
         key: 'uptime',
         title: t('pages.nodes.uptime'),
         onCell: labelled(t('pages.nodes.uptime')),
-        render: (_value, row) => (
-          <bdi>{formatUptime(row.telemetry?.uptimeSecs, row.telemetry?.uptimeSecs != null)}</bdi>
-        ),
+        render: (_value, row) => <bdi>{formatUptime(row.telemetry?.uptimeSecs)}</bdi>,
       },
       {
         key: 'clients',
@@ -1011,26 +1011,29 @@ export default function NodeList({
     ];
 
     return (
-      <Table<NodeRow>
-        className="nodes-table"
-        rowKey="key"
-        size="small"
-        pagination={false}
-        columns={columns}
-        dataSource={rows}
-        locale={{
-          emptyText: (
-            <div className="card-empty">
-              <ClusterOutlined aria-hidden style={{ fontSize: 32, marginBottom: 8 }} />
-              <div>{t('noData')}</div>
-            </div>
-          ),
-        }}
-      />
+      <ConfigProvider theme={NODE_TABLE_THEME}>
+        <Table<NodeRow>
+          className="nodes-table"
+          rowKey="key"
+          size="small"
+          pagination={false}
+          columns={columns}
+          dataSource={rows}
+          locale={{
+            emptyText: (
+              <div className="card-empty">
+                <ClusterOutlined aria-hidden style={{ fontSize: 32, marginBottom: 8 }} />
+                <div>{t('noData')}</div>
+              </div>
+            ),
+          }}
+        />
+      </ConfigProvider>
     );
   }, [
+    formatUptime,
     i18n.language,
-    latestVersion,
+    latestVersions,
     nameByGuid,
     onDelete,
     onEdit,
@@ -1049,6 +1052,7 @@ export default function NodeList({
   ]);
 
   const historyNode = nodes.find((node) => node.id === historyId && !node.transitive);
+  const pendingDeletesNode = nodes.find((node) => node.id === pendingDeletesId && !node.transitive);
   const filterOptions = [
     { value: 'all', label: t('pages.nodes.fleet.allStatuses') },
     { value: 'online', label: t('pages.nodes.statusValues.online') },
@@ -1165,6 +1169,10 @@ export default function NodeList({
             />
           )
         }
+      />
+      <NodePendingDeletesModal
+        node={pendingDeletesNode}
+        onClose={() => setPendingDeletesId(undefined)}
       />
     </section>
   );

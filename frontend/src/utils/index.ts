@@ -310,6 +310,10 @@ export class RandomUtil {
 
     return result;
   }
+
+  static randomURLPath(length: number = 16): string {
+    return `/${this.randomLowerAndNum(length)}`;
+  }
 }
 
 type AnyRecord = Record<string, unknown>;
@@ -646,6 +650,17 @@ export class Wireguard {
   }
 }
 
+export function deriveWireguardPublicKey(secretKey: unknown): string {
+  if (typeof secretKey !== 'string' || !secretKey) return '';
+  try {
+    const privateKey = Wireguard.keyFromBase64(secretKey);
+    if (privateKey.length !== 32) return '';
+    return Wireguard.keyToBase64(Wireguard.generatePublicKey(privateKey));
+  } catch {
+    return '';
+  }
+}
+
 export class ClipboardManager {
   static async copyText(content: unknown = ''): Promise<boolean> {
     const text = String(content ?? '');
@@ -776,11 +791,11 @@ export class TimeFormatter {
   }
 
   static formatSecond(second: number): string {
-    if (second < 60) return second.toFixed(0) + 's';
-    if (second < 3600) return (second / 60).toFixed(0) + 'm';
-    if (second < 3600 * 24) return (second / 3600).toFixed(0) + 'h';
+    if (second < 60) return Math.floor(second) + 's';
+    if (second < 3600) return Math.floor(second / 60) + 'm';
+    if (second < 3600 * 24) return Math.floor(second / 3600) + 'h';
     const day = Math.floor(second / 3600 / 24);
-    const remain = Number((second / 3600 - day * 24).toFixed(0));
+    const remain = Math.floor(second / 3600) % 24;
     return day + 'd' + (remain > 0 ? ' ' + remain + 'h' : '');
   }
 }
@@ -951,6 +966,7 @@ export class LanguageManager {
 
       const simularLangs: [string, string][] = [
         ['ar', LanguageManager.supportedLanguages[0].value],
+        ['en', LanguageManager.supportedLanguages[1].value],
         ['fa', LanguageManager.supportedLanguages[2].value],
         ['ja', LanguageManager.supportedLanguages[5].value],
         ['ru', LanguageManager.supportedLanguages[6].value],
@@ -963,21 +979,15 @@ export class LanguageManager {
         ['sk', LanguageManager.supportedLanguages[13].value],
       ];
 
-      simularLangs.forEach((pair) => {
-        if (lang === pair[0]) {
-          lang = pair[1];
-        }
-      });
-
-      if (LanguageManager.isSupportLanguage(lang)) {
-        CookieManager.setCookie(cookieName, lang, 365);
-      } else {
-        CookieManager.setCookie(cookieName, 'en-US', 365);
-        window.location.reload();
+      if (!LanguageManager.isSupportLanguage(lang)) {
+        const baseLang = lang.split('-')[0].toLowerCase();
+        const match = simularLangs.find((pair) => lang === pair[0] || baseLang === pair[0]);
+        lang = match ? match[1] : 'en-US';
       }
+      CookieManager.setCookie(cookieName, lang, 365);
     } else {
-      CookieManager.setCookie(cookieName, 'en-US', 365);
-      window.location.reload();
+      lang = 'en-US';
+      CookieManager.setCookie(cookieName, lang, 365);
     }
 
     return lang;
