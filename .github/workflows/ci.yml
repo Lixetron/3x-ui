@@ -1196,7 +1196,7 @@ jobs:
           from collections import Counter
 
           sqlite = {
-              "traffic": ["TestNodeGlobalTrafficHeartbeatChain"],
+              "traffic": ["TestNodeGlobalTrafficHeartbeatChain", "TestClientMadeAnewWhileApartStaysOnItsNode"],
               "sync": ["TestNodeSync", "TestAliasedInboundKeepsMasterEditsAcrossRestart", "TestScopedDetachReconcilesOfflineNode", "TestSharedInboundKeepsClientsOfBothMasters", "TestSharedTunnelInboundGivesEveryClientItsOwnAddress", "TestSharedRoutingReachesANodeThatWasDownAndLeavesOnDeselect", "TestSharedRoutingIsRefusedByANodeSyncToken"],
               "compatibility": ["TestNodeSnapshotVersionCompatibility", "TestNodeProtobufWireNegotiationAndRestartE2E", "TestNodeProtobufMixedVersionBinariesE2E", "TestPersistedMasterDeleteQueueAcrossUpgrade", "TestNodeUpgradeBackfillsMembershipIncarnations", "TestNodeReplicaLifecycleRetiresDetachedManagedClients"],
               "crud-recovery": ["TestRestoredNodeGetsTheMastersConfigBack", "TestNodeMixedCreateConverges", "TestNodeMixedOrphanCleanupPreservesDeferredAttach", "TestNodeMixedBulkDeleteRecreationAccounting", "TestEnabledAliasDeleteRemovesLiveVLESSUser", "TestNodeMixedCRUDAndAccountingAfterRestart", "TestNodePermittedReaddIdentityConvergesAndDeletes"],
